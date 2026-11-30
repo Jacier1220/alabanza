@@ -289,7 +289,7 @@ const COLORS = ['#ff6437','#0d73ec','#8400e7','#1db954','#e91e63','#f59b00','#14
 let mode = 'musica', tab = 'home';
 const $ = id => document.getElementById(id);
 const store = { get(k, d){ try { return localStorage.getItem(k) ?? d; } catch(e) { return d; } }, set(k, v){ try { localStorage.setItem(k, v); } catch(e) {} } };
-let KEY = store.get('clave', ''), SRV = store.get('srv', '');
+let KEY = store.get('clave', ''), SRV = store.get('srv', ''), srvT = 0;
 let queue = [], qi = -1, qname = '', shuffle = false, stack = [];
 let here = null, origin = null;   // dónde está uno ahora / de dónde viene lo que suena (para «Ir a la lista»)
 
@@ -317,12 +317,17 @@ function msg(t){ $('msg').innerHTML = t ? esc(t).replace(/\n/g,'<br>') : ''; }
 function toast(t){ const s = $('toast'); s.textContent = t; s.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => s.style.display = 'none', 2400); }
 
 async function findServer(force){
-  if (SRV && !force) return SRV;
-  const r = await fetch('https://ntfy.sh/' + TOPIC + '/json?poll=1&since=24h');
-  const lines = (await r.text()).trim().split('\n').filter(Boolean);
+  // la dirección del túnel cambia cada vez que el servidor se reinicia: se vuelve a pedir al abrir y cada 10 min
+  if (SRV && !force && Date.now() - srvT < 600000) return SRV;
+  let lines = [];
+  try {
+    const r = await fetch('https://ntfy.sh/' + TOPIC + '/json?poll=1&since=24h', {cache: 'no-store'});
+    lines = (await r.text()).trim().split('\n').filter(Boolean);
+  } catch(e) { if (SRV && !force) return SRV; throw e; }
   for (let i = lines.length - 1; i >= 0; i--) {
-    try { const o = JSON.parse(lines[i]); if (o.event === 'message' && /^https:\/\//.test(o.message)) { SRV = o.message.trim(); store.set('srv', SRV); return SRV; } } catch(e) {}
+    try { const o = JSON.parse(lines[i]); if (o.event === 'message' && /^https:\/\//.test(o.message)) { SRV = o.message.trim(); srvT = Date.now(); store.set('srv', SRV); return SRV; } } catch(e) {}
   }
+  if (SRV && !force) return SRV;
   throw new Error('El servidor de la casa no aparece. ¿Está prendido y con internet?');
 }
 
