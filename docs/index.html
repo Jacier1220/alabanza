@@ -153,6 +153,10 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
 /* hoja de opciones */
 #sheet{position:fixed;inset:0;z-index:9;background:#000a;display:none;align-items:flex-end}
 #sheet.open{display:flex}
+.lyr p{margin:0;padding:7px 20px;font-size:22px;font-weight:800;line-height:1.3;color:#ffffff55;transition:color .25s}
+.lyr p.on{color:#fff}
+.lyr.plain p{color:#fff;font-size:19px;font-weight:700}
+.cc .im .vivo{position:absolute;left:7px;bottom:7px;background:#e22134;color:#fff;font-size:10px;font-weight:800;padding:3px 6px;border-radius:4px}
 #sheet .box{width:100%;background:#242424;border-radius:16px 16px 0 0;padding:10px 0 calc(12px + env(safe-area-inset-bottom));max-height:86vh;overflow-y:auto}
 .grip{width:40px;height:5px;border-radius:3px;background:#6a6a6a;margin:0 auto 12px}
 .shd{display:flex;align-items:center;gap:12px;padding:0 18px 12px;border-bottom:1px solid #3a3a3a}
@@ -242,7 +246,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
     <button class="pb fbig" id="fplay"></button>
     <button class="pb" id="fnext"></button><button class="pb" id="frep"></button>
   </div>
-  <div class="fbot"><button id="fgo"></button><button id="fqueue">☰&nbsp; Fila</button></div>
+  <div class="fbot"><button id="fgo"></button><button id="flyr">🎤&nbsp; Letra</button><button id="fqueue">☰&nbsp; Fila</button></div>
 </div>
 <audio id="au" preload="auto"></audio>
 <div id="sheet"><div class="box" id="sbox"></div></div>
@@ -346,10 +350,10 @@ async function api(path, params){
 
 function rowHtml(it, i){
   const kind = it.k || 'song', list = it.list;
-  const cls = kind === 'channel' ? 'round' : (!list || kind === 'mix') ? 'wide' : '';
-  const label = kind === 'channel' ? 'Canal' : kind === 'album' ? 'Álbum' : kind === 'mix' || kind === 'longmix' ? 'Mix'
+  const cls = kind === 'radio' ? '' : kind === 'channel' ? 'round' : (!list || kind === 'mix') ? 'wide' : '';
+  const label = kind === 'radio' ? '● En vivo' : kind === 'channel' ? 'Canal' : kind === 'album' ? 'Álbum' : kind === 'mix' || kind === 'longmix' ? 'Mix'
     : kind === 'mypl' ? 'Playlist' : list ? 'Lista' : 'Canción';
-  const badge = list ? (it.n ? it.n + ' ♪' : '') : time(it.s);
+  const badge = kind === 'radio' ? '' : list ? (it.n ? it.n + ' ♪' : '') : time(it.s);
   const now = !list && queue[qi] && queue[qi].u === it.u ? ' now' : '';
   return `<div class="row${now}" data-i="${i}"><div class="th ${cls}" style="background-image:${bgi(it.th)}">${badge ? `<span class="badge">${badge}</span>` : ''}</div>
     <div class="tx"><div class="t1">${now ? '<span style="color:var(--green)">♫ </span>' : ''}${esc(it.t)}</div><div class="t2">${label}${it.c ? ' · ' + esc(it.c) : ''}</div></div>${list ? '' : `<button class="mn" data-m="${i}">⋮</button>`}</div>`;
@@ -384,7 +388,7 @@ function chrome(){
 // que el servidor averigüe de antemano las primeras canciones que se ven (así al tocarlas arrancan de una)
 const prepped = new Set();
 function prep(items){
-  const us = items.filter(x => x && !x.list && x.u && !prepped.has(x.u)).slice(0, 8).map(x => x.u);
+  const us = items.filter(x => x && !x.list && x.u && !esRadio(x) && !prepped.has(x.u)).slice(0, 8).map(x => x.u);
   if (!us.length || !KEY) return;
   us.forEach(u => prepped.add(u));
   api('/api/prep', {us: us.join('\n')}).catch(()=>{});
@@ -546,8 +550,8 @@ async function start(i){
   $('nt').textContent = it.t; $('nc').textContent = it.c || '';
   $('cov').style.backgroundImage = bgi(it.th);
   try {
-    const base = await findServer(false);
-    au.src = srcFor(base, it);
+    if (esRadio(it)) au.src = radioStream(it);   // emisora: suena directo, sin el servidor de la casa
+    else au.src = srcFor(await findServer(false), it);
     await au.play();
   } catch (e) { /* iOS a veces pide tocar ▶ la primera vez */ }
   if ('mediaSession' in navigator) {
@@ -608,6 +612,7 @@ function fullUpdate(){
   $('fshuf').classList.toggle('on', shuffle);
   $('frep').classList.toggle('on', repeat > 0); $('frep').innerHTML = IC.rep + (repeat === 2 ? '<sup style="font-size:11px;font-weight:800">1</sup>' : '');
   syncPlay();
+  if (esRadio(it)) { $('fcur').textContent = '● EN VIVO'; $('fdur').textContent = ''; $('fprog').value = 1000; $('fprog').style.setProperty('--p', '100%'); $('mline').firstElementChild.style.width = '100%'; }
   const ir = irTexto();
   $('fgo').textContent = ir ? '💿 ' + ir : '';
 }
@@ -651,6 +656,7 @@ function filaSheet(){
 function playerMenu(){
   const it = queue[qi]; if (!it) return;
   const ops = [['＋', 'Agregar a playlist', () => addToPl(it)]];
+  if (!esRadio(it)) ops.unshift(['🎤', 'Letra', abrirLetra]);
   const ir = irTexto();
   if (ir) ops.push(['💿', ir, irA]);
   ops.push(['☰', 'Ir a la fila', filaSheet]);
@@ -681,6 +687,7 @@ $('mini').querySelector('.pl').addEventListener('click', e => { if (!e.target.cl
 $('fclose').onclick = closeFull;
 $('fmenu').onclick = playerMenu;
 $('fqueue').onclick = filaSheet;
+$('flyr').onclick = abrirLetra;
 $('fq').onclick = () => { if (irTexto()) irA(); };
 $('fgo').onclick = irA;
 $('fc').onclick = goChannel;
@@ -712,6 +719,7 @@ au.addEventListener('ended', ended);
 // si se traba: volver a pedir desde el mismo segundo (hasta 3 veces), luego pasar a la siguiente
 function resume(){
   const it = queue[qi]; if (!it) return;
+  if (esRadio(it)) { au.src = radioStream(it); au.play().catch(()=>{}); return; }
   const t = au.currentTime;
   findServer(fails > 1).then(base => {
     if (fails >= 2) noHls.add(it.u);   // si la forma por pedacitos falló dos veces, se prueba la directa
@@ -729,7 +737,7 @@ let preDone = '';
 function preNext(){
   if (upcomingFor !== qi) { upcoming = pickNext(); upcomingFor = qi; }
   const n = upcoming;
-  if (n < 0 || !queue[n] || preDone === queue[n].u) return;
+  if (n < 0 || !queue[n] || preDone === queue[n].u || esRadio(queue[n])) return;
   if (queue[n].s > 900 || (queue[qi] && queue[qi].s > 900)) return;   // prédicas largas: no se bajan por adelantado
   preDone = queue[n].u;
   api('/api/pre', {u: queue[n].u}).catch(()=>{});
@@ -909,6 +917,88 @@ fetch('versiculos.txt').then(r => r.text()).then(t => {
   VERSES = t.split('\n').map(l => { const k = l.indexOf('|'); return k > 0 ? [l.slice(0, k).trim(), l.slice(k + 1).trim()] : null; }).filter(Boolean);
   if (tab === 'home' && stack.length === 0) { const y = scrollY; goTab('home'); scrollTo(0, y); }
 }).catch(()=>{});
+// ------------------------------------------------------------ emisoras en vivo (las mismas de la app; suenan directo, sin el servidor de la casa)
+const PAISES = {CO:'Colombia',EC:'Ecuador',CR:'Costa Rica',MX:'México',GT:'Guatemala',HN:'Honduras',VE:'Venezuela',DO:'Rep. Dominicana',PA:'Panamá',PR:'Puerto Rico',PE:'Perú',BO:'Bolivia',AR:'Argentina',US:'Estados Unidos',ES:'España'};
+const PRIMERAS = ['esperanza-ctg', 'aliento'];   // pedido del usuario: Radio Esperanza (Cartagena) y Radio Aliento de primeras
+let RADIOS = [];
+fetch('emisoras.json').then(r => r.json()).then(l => {
+  RADIOS = l;
+  if (tab === 'home' && stack.length === 0) { const y = scrollY; goTab('home'); scrollTo(0, y); }
+}).catch(()=>{});
+function esRadio(it){ return !!it && /^radio:/.test(it.u || ''); }
+function radioItem(e){
+  const pais = PAISES[e.p] || e.p, d = e.d === 'En línea' || e.d === pais ? '' : e.d + ' · ';
+  return {t: e.n, c: d + pais, u: 'radio:' + e.id, th: 'emisoras/' + e.id + '.jpg', k: 'radio', s: 0};
+}
+// todas, o solo «m» (música) / «p» (palabra y enseñanza); Colombia primero
+function radios(tipo){
+  const l = RADIOS.filter(e => !tipo || e.t === tipo);
+  const all = l.filter(e => e.p === 'CO').concat(l.filter(e => e.p !== 'CO'));
+  for (const id of PRIMERAS.slice().reverse()) { const k = all.findIndex(e => e.id === id); if (k > 0) all.unshift(all.splice(k, 1)[0]); }
+  return all.map(radioItem);
+}
+function radioStream(it){ const e = RADIOS.find(x => 'radio:' + x.id === it.u); return e ? e.s : ''; }
+function showRadios(tipo){
+  push(); here = null; qname = 'Emisoras';
+  const pills = `<div class="btns">` + [['', 'Todas'], ['m', '🎵 Música'], ['p', '📖 Palabra']].map(([t, n]) =>
+    `<button class="pill${(tipo || '') === t ? ' on' : ''}" onclick="stack.pop();showRadios('${t}')">${n}</button>`).join('') + `</div>`;
+  render([{items: radios(tipo || null)}], backHead0('📻 Emisoras en vivo', 'Cristianas, de Colombia y otros países') + pills);
+  scrollTo(0, 0);
+}
+
+// ------------------------------------------------------------ letras (lrclib.net, gratis), con la línea que va sonando
+let LETRA = null;
+function limpiaTitulo(t){
+  return (t || '').replace(/\(.*?\)|\[.*?\]/g, ' ')
+    .replace(/(v[ií]deo|audio)\s*oficial|official\s*(music\s*)?(video|audio)|lyric(s)?\s*video|con\s*letra|en\s*vivo|\blive\b|\bletra\b|\bhd\b|\b4k\b/gi, ' ')
+    .replace(/[|•]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+async function buscarLetra(it){
+  const t = limpiaTitulo(it.t), c = limpiaTitulo((it.c || '').replace(/\s*-\s*topic$/i, '').replace(/vevo$/i, ''));
+  const tries = [];
+  if (t.includes(' - ')) { const p = t.split(' - '); tries.push(p.slice(1).join(' ') + ' ' + p[0]); }
+  tries.push(t + ' ' + c, t);
+  for (const q of tries) {
+    try {
+      const l = await (await fetch('https://lrclib.net/api/search?q=' + encodeURIComponent(q))).json();
+      const x = l.find(y => y.syncedLyrics) || l.find(y => y.plainLyrics);
+      if (x) return x;
+    } catch(e) {}
+  }
+  return null;
+}
+function parseLrc(s){
+  const out = [];
+  for (const line of s.split('\n')) { const m = /^\[(\d+):(\d+(?:\.\d+)?)\](.*)$/.exec(line.trim()); if (m) out.push({t: +m[1] * 60 + +m[2], x: m[3].trim()}); }
+  return out;
+}
+async function abrirLetra(){
+  const it = queue[qi]; if (!it) return;
+  if (esRadio(it)) { toast('Las emisoras en vivo no tienen letra'); return; }
+  $('sbox').innerHTML = `<div class="grip"></div><div class="qh"><h3>Letra</h3><small>${esc(it.t)}</small></div><div id="lyr" class="lyr"><div class="t2" style="padding:20px">Buscando la letra…</div></div><div class="t2" style="padding:10px 20px 24px;font-size:11px">Letras: lrclib.net</div>`;
+  $('sheet').classList.add('open');
+  const u = it.u, x = await buscarLetra(it);
+  if (!queue[qi] || queue[qi].u !== u || !$('lyr')) return;
+  LETRA = null; marcarLetra.k = -1;
+  if (!x) { $('lyr').innerHTML = '<div class="t2" style="padding:20px">No encontré la letra de esta canción.</div>'; return; }
+  const sync = x.syncedLyrics ? parseLrc(x.syncedLyrics) : [];
+  if (sync.length) LETRA = {u, l: sync};
+  const lines = LETRA ? sync.map(s => s.x) : (x.plainLyrics || '').split('\n');
+  $('lyr').classList.toggle('plain', !LETRA);
+  $('lyr').innerHTML = lines.map((s, i) => `<p data-k="${i}">${esc(s) || '♪'}</p>`).join('');
+  if (LETRA) $('lyr').querySelectorAll('p').forEach(p => p.onclick = () => { au.currentTime = LETRA.l[+p.dataset.k].t; });
+  marcarLetra();
+}
+function marcarLetra(){
+  if (!LETRA || !$('lyr') || !$('sheet').classList.contains('open') || !queue[qi] || queue[qi].u !== LETRA.u) return;
+  const t = au.currentTime + 0.3; let k = -1;
+  for (let i = 0; i < LETRA.l.length; i++) { if (LETRA.l[i].t <= t) k = i; else break; }
+  const ps = $('lyr').querySelectorAll('p');
+  ps.forEach((p, i) => p.classList.toggle('on', i === k));
+  if (k >= 0 && marcarLetra.k !== k) { marcarLetra.k = k; ps[k].scrollIntoView({block: 'center', behavior: 'smooth'}); }
+}
+au.addEventListener('timeupdate', marcarLetra);
+
 // el mismo versículo que sale ese día en el teléfono
 function todayVerse(){
   if (!VERSES || !VERSES.length) return ['Salmos 23:1', 'Jehová es mi pastor; nada me faltará.'];
@@ -929,6 +1019,9 @@ function homeHtml(){
     + `<div class="firma"><small>Creador</small><b>Edgardo Ruiz</b></div></div>`
     + `<div class="verse"><div class="vt">✝ VERSÍCULO DEL DÍA</div><p>«${esc(v[1])}»</p><div class="vr">— ${esc(v[0])} (RV1960)</div></div>`
     + `<div class="quick">${tiles.map(t => `<button class="qt" data-go="${t[2]}" style="background:linear-gradient(90deg,${t[3]},${t[3]}aa 30%,#262828 70%,#232525)"><i>${t[0]}</i><span>${esc(t[1])}</span></button>`).join('')}</div>`;
+  const rl = radios(pred ? 'p' : null).slice(0, 15);
+  if (rl.length) h += `<div class="sec" style="display:flex;align-items:baseline">📻 Emisoras en vivo<span style="flex:1"></span><button data-go="radios" style="border:0;background:none;color:var(--dim);font-size:13px;font-weight:700">Ver todas ›</button></div>`
+    + `<div class="hs">${rl.map((x, i) => `<button class="cc" data-go="r:${i}"><div class="im" style="background-image:${bgi(x.th)}"><span class="vivo">● EN VIVO</span></div><div class="ct">${esc(x.t)}</div></button>`).join('')}</div>`;
   const hist = histList().slice(0, 12);
   if (hist.length) h += `<div class="sec">Escuchado hace poco</div><div class="hs">${hist.map((x, i) => `<button class="cc" data-go="h:${i}"><div class="im" style="background-image:${bgi(x.th)}"></div><div class="ct">${esc(x.t)}</div></button>`).join('')}</div>`;
   h += `<div class="sec">${pred ? 'Temas' : 'Categorías'}</div><div class="hs">${cats.map((c, i) => `<button class="cc" data-go="cat:${i}"><div class="im" style="background:${grad(i)}"><b>${esc(c[0])}</b><em>${c[2]}</em></div></button>`).join('')}</div>`;
@@ -947,6 +1040,7 @@ function libHtml(){
   return `<div class="topb"><button class="av" data-go="about">✝</button><div class="htitle" style="font-size:24px;margin-left:4px">Tu biblioteca</div><span style="flex:1"></span><button class="mn" style="font-size:28px;color:#fff" data-go="newpl">＋</button></div>`
     + `<div style="height:8px"></div>`
     + `<button class="lrow" data-go="follow"><i style="background:linear-gradient(135deg,#450af5,#8e8ee5)">⭐</i><span><b>Canales que sigues</b><small>${nF} ${nF === 1 ? 'canal' : 'canales'}</small></span></button>`
+    + `<button class="lrow" data-go="radios"><i style="background:linear-gradient(135deg,#2ec4b6,#0b3c5d)">📻</i><span><b>Emisoras en vivo</b><small>${RADIOS.length} emisoras cristianas</small></span></button>`
     + `<button class="lrow" data-go="hist"><i style="background:linear-gradient(135deg,#ff6437,#f59b00)">🕘</i><span><b>Historial</b><small>${nH} ${nH === 1 ? 'canción' : 'canciones'}</small></span></button>`
     + `<button class="lrow" data-go="paste"><i style="background:linear-gradient(135deg,#148a08,#1ed760)">🔗</i><span><b>Pegar enlace</b><small>Video, lista o canal de YouTube</small></span></button>`
     + `<div class="sh">Tus playlists${nPl ? ' · ' + nPl : ''}</div>`
@@ -979,13 +1073,15 @@ document.addEventListener('click', e => {
   if (a === 'p') { const n = (pred ? PREDICADORES : ADORADORES)[+b]; search(n, pred ? null : n, n); return; }
   if (a === 'h') { const l = histList().slice(0, 12); here = {k: 'hist'}; qname = 'Historial'; play(l, +b); return; }
   if (a === 'f') { const c = follows()[+b]; if (c) openList(c); return; }
+  if (a === 'r') { const l = radios(pred ? 'p' : null).slice(0, 15); here = null; qname = 'Emisoras'; play(l, +b); return; }
+  if (a === 'radios') { showRadios(pred ? 'p' : ''); return; }
   if (a === 'pls') { setTab('lib'); goTab('lib'); return; }
   if (a === 'follow') { showFollowed(); return; }
   if (a === 'hist') { showHistory(); return; }
   if (a === 'paste') { pasteLink(); return; }
   if (a === 'newpl') { newPl(); return; }
   if (a === 'about') {
-    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.4'); return; }
+    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.5'); return; }
     sheet('Hosanna Music · propietario', [['🔑', 'Activar un teléfono', activarPage], ['📱', 'Teléfonos con Hosanna Music', telefonosPage],
       ['🔐', 'Cambiar la clave del servidor', gate],
       ['🔄', 'Buscar otra vez el servidor', () => { SRV = ''; store.set('srv', ''); findServer(true).then(() => toast('Servidor encontrado')).catch(e => toast(e.message)); }],
