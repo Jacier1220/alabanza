@@ -388,7 +388,7 @@ function chrome(){
 // que el servidor averigüe de antemano las primeras canciones que se ven (así al tocarlas arrancan de una)
 const prepped = new Set();
 function prep(items){
-  const us = items.filter(x => x && !x.list && x.u && !esRadio(x) && !prepped.has(x.u)).slice(0, 8).map(x => x.u);
+  const us = items.filter(x => x && !x.list && x.u && !esRadio(x) && !esPropia(x) && !prepped.has(x.u)).slice(0, 8).map(x => x.u);
   if (!us.length || !KEY) return;
   us.forEach(u => prepped.add(u));
   api('/api/prep', {us: us.join('\n')}).catch(()=>{});
@@ -551,6 +551,7 @@ async function start(i){
   $('cov').style.backgroundImage = bgi(it.th);
   try {
     if (esRadio(it)) au.src = radioStream(it);   // emisora: suena directo, sin el servidor de la casa
+    else if (esPropia(it)) au.src = it.u;   // canción propia: el MP3 directo
     else au.src = srcFor(await findServer(false), it);
     await au.play();
   } catch (e) { /* iOS a veces pide tocar ▶ la primera vez */ }
@@ -721,6 +722,7 @@ function resume(){
   const it = queue[qi]; if (!it) return;
   if (esRadio(it)) { au.src = radioStream(it); au.play().catch(()=>{}); return; }
   const t = au.currentTime;
+  if (esPropia(it)) { au.src = it.u; au.addEventListener('loadedmetadata', () => { if (t > 1) au.currentTime = t; }, {once: true}); au.play().catch(()=>{}); return; }
   findServer(fails > 1).then(base => {
     if (fails >= 2) noHls.add(it.u);   // si la forma por pedacitos falló dos veces, se prueba la directa
     au.src = srcFor(base, it);
@@ -737,7 +739,7 @@ let preDone = '';
 function preNext(){
   if (upcomingFor !== qi) { upcoming = pickNext(); upcomingFor = qi; }
   const n = upcoming;
-  if (n < 0 || !queue[n] || preDone === queue[n].u || esRadio(queue[n])) return;
+  if (n < 0 || !queue[n] || preDone === queue[n].u || esRadio(queue[n]) || esPropia(queue[n])) return;
   if (queue[n].s > 900 || (queue[qi] && queue[qi].s > 900)) return;   // prédicas largas: no se bajan por adelantado
   preDone = queue[n].u;
   api('/api/pre', {u: queue[n].u}).catch(()=>{});
@@ -926,6 +928,28 @@ fetch('emisoras.json').then(r => r.json()).then(l => {
   if (tab === 'home' && stack.length === 0) { const y = scrollY; goTab('home'); scrollTo(0, y); }
 }).catch(()=>{});
 function esRadio(it){ return !!it && /^radio:/.test(it.u || ''); }
+// canciones propias de Edgardo Ruiz: están junto a esta página (carpeta canciones/), suenan directo, sin el servidor de la casa
+function esPropia(it){ return !!it && /\/canciones\/[^\/]+\.mp3$/.test(it.u || ''); }
+function propiasCache(){ try { return JSON.parse(store.get('propias', '[]')); } catch(e) { return []; } }
+async function propias(){
+  try {
+    const r = await fetch('canciones/canciones.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'});
+    const j = await r.json(), base = new URL('canciones/', location.href).href;
+    const l = (j.canciones || []).map(c => ({u: base + c.archivo, t: c.titulo, c: j.artista || 'Edgardo Ruiz', th: base + c.caratula, s: c.segundos || 0}));
+    store.set('propias', JSON.stringify(l));
+    return l;
+  } catch (e) { return propiasCache(); }
+}
+async function openPropias(){
+  push(); scrollTo(0,0); here = {k: 'propias'}; qname = 'Edgardo Ruiz';
+  let l = propiasCache();
+  const show = () => { const n = l.length; msg(n ? '' : 'Cargando las canciones…'); render([{items: l}], backHead0('🎵 Edgardo Ruiz', 'Playlist · ' + n + (n === 1 ? ' canción' : ' canciones'), n, '')); };
+  show();
+  const my = ++viewId, nuevo = await propias();
+  if (my !== viewId) return;
+  if (JSON.stringify(nuevo) !== JSON.stringify(l)) { l = nuevo; show(); }
+  if (!l.length) msg('No se pudieron cargar las canciones. Revisa el internet.');
+}
 function radioItem(e){
   const pais = PAISES[e.p] || e.p, d = e.d === 'En línea' || e.d === pais ? '' : e.d + ' · ';
   return {t: e.n, c: d + pais, u: 'radio:' + e.id, th: 'emisoras/' + e.id + '.jpg', k: 'radio', s: 0};
@@ -1019,6 +1043,10 @@ function homeHtml(){
     + `<div class="firma"><small>Creador</small><b>Edgardo Ruiz</b></div></div>`
     + `<div class="verse"><div class="vt">✝ VERSÍCULO DEL DÍA</div><p>«${esc(v[1])}»</p><div class="vr">— ${esc(v[0])} (RV1960)</div></div>`
     + `<div class="quick">${tiles.map(t => `<button class="qt" data-go="${t[2]}" style="background:linear-gradient(90deg,${t[3]},${t[3]}aa 30%,#262828 70%,#232525)"><i>${t[0]}</i><span>${esc(t[1])}</span></button>`).join('')}</div>`;
+  const ep = pred ? [] : propiasCache();
+  h += `<div class="sec" style="display:flex;align-items:baseline">🎵 Edgardo Ruiz<span style="flex:1"></span><button data-go="propias" style="border:0;background:none;color:var(--dim);font-size:13px;font-weight:700">Ver todas ›</button></div>`
+    + `<div class="hs">${ep.length ? ep.map((x, i) => `<button class="cc" data-go="ep:${i}"><div class="im" style="background-image:${bgi(x.th)}"></div><div class="ct">${esc(x.t)}</div></button>`).join('')
+      : `<button class="cc" data-go="propias"><div class="im" style="background-image:url('canciones/portada.jpg')"></div><div class="ct">Canciones propias</div></button>`}</div>`;
   const rl = radios(pred ? 'p' : null).slice(0, 15);
   if (rl.length) h += `<div class="sec" style="display:flex;align-items:baseline">📻 Emisoras en vivo<span style="flex:1"></span><button data-go="radios" style="border:0;background:none;color:var(--dim);font-size:13px;font-weight:700">Ver todas ›</button></div>`
     + `<div class="hs">${rl.map((x, i) => `<button class="cc" data-go="r:${i}"><div class="im" style="background-image:${bgi(x.th)}"><span class="vivo">● EN VIVO</span></div><div class="ct">${esc(x.t)}</div></button>`).join('')}</div>`;
@@ -1039,6 +1067,7 @@ function libHtml(){
   const nPl = pls().length, nF = follows().length, nH = histList().length;
   return `<div class="topb"><button class="av" data-go="about">✝</button><div class="htitle" style="font-size:24px;margin-left:4px">Tu biblioteca</div><span style="flex:1"></span><button class="mn" style="font-size:28px;color:#fff" data-go="newpl">＋</button></div>`
     + `<div style="height:8px"></div>`
+    + `<button class="lrow" data-go="propias"><i style="background:#3a2a10 center/cover;background-image:url('canciones/portada.jpg')"></i><span><b>Edgardo Ruiz</b><small>Playlist · canciones propias</small></span></button>`
     + `<button class="lrow" data-go="follow"><i style="background:linear-gradient(135deg,#450af5,#8e8ee5)">⭐</i><span><b>Canales que sigues</b><small>${nF} ${nF === 1 ? 'canal' : 'canales'}</small></span></button>`
     + `<button class="lrow" data-go="radios"><i style="background:linear-gradient(135deg,#2ec4b6,#0b3c5d)">📻</i><span><b>Emisoras en vivo</b><small>${RADIOS.length} emisoras cristianas</small></span></button>`
     + `<button class="lrow" data-go="hist"><i style="background:linear-gradient(135deg,#ff6437,#f59b00)">🕘</i><span><b>Historial</b><small>${nH} ${nH === 1 ? 'canción' : 'canciones'}</small></span></button>`
@@ -1075,6 +1104,8 @@ document.addEventListener('click', e => {
   if (a === 'f') { const c = follows()[+b]; if (c) openList(c); return; }
   if (a === 'r') { const l = radios(pred ? 'p' : null).slice(0, 15); here = null; qname = 'Emisoras'; play(l, +b); return; }
   if (a === 'radios') { showRadios(pred ? 'p' : ''); return; }
+  if (a === 'propias') { openPropias(); return; }
+  if (a === 'ep') { const l = propiasCache(); here = {k: 'propias'}; qname = 'Edgardo Ruiz'; play(l, +b); return; }
   if (a === 'pls') { setTab('lib'); goTab('lib'); return; }
   if (a === 'follow') { showFollowed(); return; }
   if (a === 'hist') { showHistory(); return; }
@@ -1318,6 +1349,8 @@ async function telMenu(cod, draw){
 mirarBloqueo();
 if (!KEY) gate(); else { registrar(); revisar(); }
 goTab('home');
+// las canciones de Edgardo Ruiz: se traen al abrir; si cambiaron y está en Inicio, se vuelve a dibujar
+{ const antes = store.get('propias', '[]'); propias().then(l => { if (JSON.stringify(l) !== antes && tab === 'home' && stack.length === 0) { const y = scrollY; goTab('home'); scrollTo(0, y); } }); }
 </script>
 </body>
 </html>
