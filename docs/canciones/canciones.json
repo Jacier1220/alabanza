@@ -1,0 +1,89 @@
+{
+ "artista": "Edgardo Ruiz",
+ "canciones": [
+  {
+   "titulo": "Aleluya",
+   "archivo": "aleluya.mp3",
+   "caratula": "aleluya.jpg",
+   "segundos": 214
+  },
+  {
+   "titulo": "Aleluya (concierto en vivo)",
+   "archivo": "aleluya-concierto-en-vivo.mp3",
+   "caratula": "aleluya-concierto-en-vivo.jpg",
+   "segundos": 237
+  },
+  {
+   "titulo": "Aleluya a ti Señor (remastered)",
+   "archivo": "aleluya-a-ti-senor-remastered.mp3",
+   "caratula": "aleluya-a-ti-senor-remastered.jpg",
+   "segundos": 211
+  },
+  {
+   "titulo": "Aquí, en silencio",
+   "archivo": "aqui-en-silencio.mp3",
+   "caratula": "aqui-en-silencio-2.jpg",
+   "segundos": 268
+  },
+  {
+   "titulo": "Cielos de adoración",
+   "archivo": "cielos-de-adoracion.mp3",
+   "caratula": "cielos-de-adoracion.jpg",
+   "segundos": 283
+  },
+  {
+   "titulo": "Cristo Vive y Reina",
+   "archivo": "cristo-vive-y-reina.mp3",
+   "caratula": "cristo-vive-y-reina-2.jpg",
+   "segundos": 239
+  },
+  {
+   "titulo": "Devuélveme tu gracias completa",
+   "archivo": "devuelveme-tu-gracias-completa.mp3",
+   "caratula": "devuelveme-tu-gracias-completa.jpg",
+   "segundos": 239
+  },
+  {
+   "titulo": "El rey volverá",
+   "archivo": "el-rey-volvera.mp3",
+   "caratula": "el-rey-volvera.jpg",
+   "segundos": 209
+  },
+  {
+   "titulo": "En el umbral de la eternidad",
+   "archivo": "en-el-umbral-de-la-eternidad.mp3",
+   "caratula": "en-el-umbral-de-la-eternidad.jpg",
+   "segundos": 240
+  },
+  {
+   "titulo": "En tu presencia",
+   "archivo": "en-tu-presencia.mp3",
+   "caratula": "en-tu-presencia-2.jpg",
+   "segundos": 298
+  },
+  {
+   "titulo": "Llamado a la redención",
+   "archivo": "llamado-a-la-redencion.mp3",
+   "caratula": "llamado-a-la-redencion.jpg",
+   "segundos": 240
+  },
+  {
+   "titulo": "Oh mi Dios",
+   "archivo": "oh-mi-dios.mp3",
+   "caratula": "oh-mi-dios.jpg",
+   "segundos": 201
+  },
+  {
+   "titulo": "Si me hablaras hoy",
+   "archivo": "si-me-hablaras-hoy.mp3",
+   "caratula": "si-me-hablaras-hoy.jpg",
+   "segundos": 243
+  },
+  {
+   "titulo": "Trono de eternidad",
+   "archivo": "trono-de-eternidad.mp3",
+   "caratula": "trono-de-eternidad.jpg",
+   "segundos": 240
+  }
+ ]
+}
