@@ -1,94 +1,94 @@
 {
- "artista": "Edgardo Ruiz",
+ "artista": "",
  "canciones": [
   {
    "titulo": "Aleluya",
    "archivo": "aleluya.mp3",
-   "caratula": "aleluya.jpg",
+   "caratula": "aleluya-sn.jpg",
    "segundos": 214
   },
   {
    "titulo": "Aleluya (concierto en vivo)",
    "archivo": "aleluya-concierto-en-vivo.mp3",
-   "caratula": "aleluya-concierto-en-vivo.jpg",
+   "caratula": "aleluya-concierto-en-vivo-sn.jpg",
    "segundos": 237
   },
   {
    "titulo": "Aleluya a ti Señor (remastered)",
    "archivo": "aleluya-a-ti-senor-remastered.mp3",
-   "caratula": "aleluya-a-ti-senor-remastered.jpg",
+   "caratula": "aleluya-a-ti-senor-remastered-sn.jpg",
    "segundos": 211
   },
   {
    "titulo": "Aquí, en silencio",
    "archivo": "aqui-en-silencio.mp3",
-   "caratula": "aqui-en-silencio-2.jpg",
+   "caratula": "aqui-en-silencio-sn.jpg",
    "segundos": 268
   },
   {
    "titulo": "Cielos de adoración",
    "archivo": "cielos-de-adoracion.mp3",
-   "caratula": "cielos-de-adoracion.jpg",
+   "caratula": "cielos-de-adoracion-sn.jpg",
    "segundos": 283
   },
   {
    "titulo": "Coros de fuego",
    "archivo": "coros-de-fuego.mp3",
-   "caratula": "coros-de-fuego.jpg",
+   "caratula": "coros-de-fuego-sn.jpg",
    "segundos": 811
   },
   {
    "titulo": "Cristo Vive y Reina",
    "archivo": "cristo-vive-y-reina.mp3",
-   "caratula": "cristo-vive-y-reina-2.jpg",
+   "caratula": "cristo-vive-y-reina-sn.jpg",
    "segundos": 239
   },
   {
    "titulo": "Devuélveme tu gracias completa",
    "archivo": "devuelveme-tu-gracias-completa.mp3",
-   "caratula": "devuelveme-tu-gracias-completa.jpg",
+   "caratula": "devuelveme-tu-gracias-completa-sn.jpg",
    "segundos": 239
   },
   {
    "titulo": "El rey volverá",
    "archivo": "el-rey-volvera.mp3",
-   "caratula": "el-rey-volvera.jpg",
+   "caratula": "el-rey-volvera-sn.jpg",
    "segundos": 209
   },
   {
    "titulo": "En el umbral de la eternidad",
    "archivo": "en-el-umbral-de-la-eternidad.mp3",
-   "caratula": "en-el-umbral-de-la-eternidad.jpg",
+   "caratula": "en-el-umbral-de-la-eternidad-sn.jpg",
    "segundos": 240
   },
   {
    "titulo": "En tu presencia",
    "archivo": "en-tu-presencia.mp3",
-   "caratula": "en-tu-presencia-2.jpg",
+   "caratula": "en-tu-presencia-sn.jpg",
    "segundos": 298
   },
   {
    "titulo": "Llamado a la redención",
    "archivo": "llamado-a-la-redencion.mp3",
-   "caratula": "llamado-a-la-redencion.jpg",
+   "caratula": "llamado-a-la-redencion-sn.jpg",
    "segundos": 240
   },
   {
    "titulo": "Oh mi Dios",
    "archivo": "oh-mi-dios.mp3",
-   "caratula": "oh-mi-dios.jpg",
+   "caratula": "oh-mi-dios-sn.jpg",
    "segundos": 201
   },
   {
    "titulo": "Si me hablaras hoy",
    "archivo": "si-me-hablaras-hoy.mp3",
-   "caratula": "si-me-hablaras-hoy.jpg",
+   "caratula": "si-me-hablaras-hoy-sn.jpg",
    "segundos": 243
   },
   {
    "titulo": "Trono de eternidad",
    "archivo": "trono-de-eternidad.mp3",
-   "caratula": "trono-de-eternidad.jpg",
+   "caratula": "trono-de-eternidad-sn.jpg",
    "segundos": 240
   }
  ]
