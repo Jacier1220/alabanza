@@ -40,6 +40,10 @@ button{font-family:inherit;cursor:pointer}
 .verse .vt{color:#c8f5d8;font-size:12px;font-weight:800;letter-spacing:.14em}
 .verse p{margin:10px 0 8px;font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:19px;line-height:1.35}
 .verse .vr{font-size:14px;font-weight:700;color:#e6e6e6}
+.verse.vcorto{margin:10px 16px 4px;padding:11px 15px 12px}
+.verse.vcorto .vt{font-size:11px;letter-spacing:.08em}
+.verse.vcorto p{margin:6px 0 0;font-size:16px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ar .ci.foto{background-size:cover!important;background-position:center 20%!important;color:transparent}
 
 /* cuadritos de colores (accesos rápidos) */
 .quick{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 16px 4px}
@@ -280,9 +284,17 @@ const ADORADORES = ['Marcos Witt','Jesús Adrián Romero','Marcela Gándara',"Ch
   'Marco Barrientos','Daniel Calveti','Marcos Vidal','Jaime Murrell','Ricardo Rodríguez','Evan Craft','Kike Pavón','Rojo','Tercer Cielo',
   'Abel Zavala','Coalo Zamorano','Montesanto','Grupo Grace','Hillsong en Español','Living','Twice Música','Averly Morillo','Jaci Velásquez',
   'Ruth Mixter','Álex Zurdo','Funky','Gilberto Daza','Kairo Worship','Marcos Brunet'];
-const PREDICADORES = ['Dante Gebel','Cash Luna','Armando Alducin','Yiye Ávila','Sugel Michelén','Miguel Núñez','Juan Carlos Harrigan',
-  'Yesenia Then','Itiel Arroyo','Juan Manuel Vaz','Carlos Annacondia','Chuy Olivares','Guillermo Maldonado','Freddy DeAnda','Luis Palau',
-  'Josué Yrion','Rey Matos','Andrés Corson','Ana Maldonado','Otto Sánchez','Ruddy Gracia','Sixto Porras','Héctor de la Cruz'];
+// igual que la app (2026-12-12)
+const PREDICADORES = ['Dante Gebel','Ever Rodríguez','Armando Alducin','Yiye Ávila','Sugel Michelén','Miguel Núñez','Juan Carlos Harrigan',
+  'Itiel Arroyo','Juan Manuel Vaz','Carlos Annacondia','Chuy Olivares','Freddy DeAnda','Luis Palau','Josué Yrion','Rey Matos',
+  'Andrés Corson','Otto Sánchez','Ruddy Gracia','Sixto Porras','Héctor de la Cruz','David Gutiérrez','Hugo Albornoz','Darío Salas','David Diamond'];
+// foto real (la misma de la app, comprobada a mano) en caras/<nombre sin tildes ni espacios>.jpg
+function cara(n){ return 'caras/' + n.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '') + '.jpg'; }
+// el orden cambia cada día (no cada vez que se abre), como en la app; devuelve [nombre, índice original]
+function delDia(l, salto){
+  const d = new Date(), doy = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000), k = (doy * (salto || 7)) % l.length;
+  return l.map((n, i) => [n, i]).slice(k).concat(l.map((n, i) => [n, i]).slice(0, k));
+}
 const TEMAS = [['Prédicas','prédica cristiana','📖'],['Fe','fe','✝'],['Familia','familia','👨‍👩‍👧'],['Oración','oración','🙏'],['Esperanza','esperanza','🌅'],
   ['Salvación','salvación','🕊'],['Matrimonio','matrimonio','💍'],['Jóvenes','jóvenes','🔥'],['Sanidad','sanidad','🤲']];
 const SV = (d, f) => `<svg viewBox="0 0 24 24" width="1em" height="1em" ${f ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"'}>${d}</svg>`;
@@ -921,7 +933,7 @@ fetch('versiculos.txt').then(r => r.text()).then(t => {
 }).catch(()=>{});
 // ------------------------------------------------------------ emisoras en vivo (las mismas de la app; suenan directo, sin el servidor de la casa)
 const PAISES = {CO:'Colombia',EC:'Ecuador',CR:'Costa Rica',MX:'México',GT:'Guatemala',HN:'Honduras',VE:'Venezuela',DO:'Rep. Dominicana',PA:'Panamá',PR:'Puerto Rico',PE:'Perú',BO:'Bolivia',AR:'Argentina',US:'Estados Unidos',ES:'España'};
-const PRIMERAS = ['esperanza-ctg', 'aliento'];   // pedido del usuario: Radio Esperanza (Cartagena) y Radio Aliento de primeras
+const PRIMERAS = ['impacto-590', 'esperanza-ctg', 'aliento'];   // 2026-12-11: Impacto Radio 590 AM (Medellín) de primera, como en la app   // pedido del usuario: Radio Esperanza (Cartagena) y Radio Aliento de primeras
 let RADIOS = [];
 fetch('emisoras.json').then(r => r.json()).then(l => {
   RADIOS = l;
@@ -935,15 +947,15 @@ async function propias(){
   try {
     const r = await fetch('canciones/canciones.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'});
     const j = await r.json(), base = new URL('canciones/', location.href).href;
-    const l = (j.canciones || []).map(c => ({u: base + c.archivo, t: c.titulo, c: j.artista || 'Edgardo Ruiz', th: base + c.caratula, s: c.segundos || 0}));
+    const l = (j.canciones || []).map(c => ({u: base + c.archivo, t: c.titulo, c: 'Música E.R.', th: base + c.caratula, s: c.segundos || 0}));
     store.set('propias', JSON.stringify(l));
     return l;
   } catch (e) { return propiasCache(); }
 }
 async function openPropias(){
-  push(); scrollTo(0,0); here = {k: 'propias'}; qname = 'Edgardo Ruiz';
+  push(); scrollTo(0,0); here = {k: 'propias'}; qname = 'Música E.R.';
   let l = propiasCache();
-  const show = () => { const n = l.length; msg(n ? '' : 'Cargando las canciones…'); render([{items: l}], backHead0('🎵 Edgardo Ruiz', 'Playlist · ' + n + (n === 1 ? ' canción' : ' canciones'), n, '')); };
+  const show = () => { const n = l.length; msg(n ? '' : 'Cargando las canciones…'); render([{items: l}], backHead0('🎵 Música E.R.','Playlist · ' + n + (n === 1 ? ' canción' : ' canciones'), n, '')); };
   show();
   const my = ++viewId, nuevo = await propias();
   if (my !== viewId) return;
@@ -1038,13 +1050,19 @@ function homeHtml(){
   const v = todayVerse(), pred = mode === 'pred', cats = pred ? TEMAS : CHIPS, people = pred ? PREDICADORES : ADORADORES;
   const tiles = [['🎶', 'Mis playlists', 'pls', '#8400e7'], ['⭐', 'Mis canales', 'follow', '#0d73ec'], ['🕘', 'Historial', 'hist', '#ff6437'], ['🔗', 'Pegar enlace', 'paste', '#148a08'],
     [cats[0][2], cats[0][0], 'cat:0', '#e91e63'], [cats[1][2], cats[1][0], 'cat:1', '#f59b00']];
+  // como el Spotify del teléfono: sin saludo grande arriba; versículo corto; fotos reales
   let h = modePills()
-    + `<div class="hello"><h1>${saludo()}</h1><div class="marca">✝ Hosanna Music · ${pred ? 'prédicas cristianas' : 'música cristiana'}</div>`
-    + `<div class="firma"><small>Creador</small><b>Edgardo Ruiz</b></div></div>`
-    + `<div class="verse"><div class="vt">✝ VERSÍCULO DEL DÍA</div><p>«${esc(v[1])}»</p><div class="vr">— ${esc(v[0])} (RV1960)</div></div>`
+    + `<div class="verse vcorto"><div class="vt">✝ VERSÍCULO DEL DÍA · ${esc(v[0])}</div><p>«${esc(v[1])}»</p></div>`
     + `<div class="quick">${tiles.map(t => `<button class="qt" data-go="${t[2]}" style="background:linear-gradient(90deg,${t[3]},${t[3]}aa 30%,#262828 70%,#232525)"><i>${t[0]}</i><span>${esc(t[1])}</span></button>`).join('')}</div>`;
+  const gente = delDia(people, pred ? 5 : 7);
+  h += `<div class="sec">${pred ? 'Predicadores' : 'Adoradores'}</div><div class="hs">${gente.map(([a, i]) => `<button class="ar" data-go="p:${i}"><div class="ci foto" style="background:${grad(i + 2)};background-image:url('${cara(a)}')">${initials(a)}</div><div class="ct">${esc(a)}</div></button>`).join('')}</div>`;
+  if (!pred) {
+    const n = ADORADORES.length, d = new Date(), doy = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000), ai = Math.floor(doy / 7) * 11;
+    const sem = [ai, ai + 13, ai + 27].map(x => [ADORADORES[x % n], x % n]);
+    h += `<div class="sec">Esta semana</div><div class="hs">${sem.map(([a, i]) => `<button class="cc" data-go="p:${i}"><div class="im" style="background:#222 center/cover;background-image:url('${cara(a)}')"><span class="vivo" style="background:#1db954">LO MEJOR DE</span></div><div class="ct">${esc(a)}</div></button>`).join('')}</div>`;
+  }
   const ep = pred ? [] : propiasCache();
-  h += `<div class="sec" style="display:flex;align-items:baseline">🎵 Edgardo Ruiz<span style="flex:1"></span><button data-go="propias" style="border:0;background:none;color:var(--dim);font-size:13px;font-weight:700">Ver todas ›</button></div>`
+  h += `<div class="sec" style="display:flex;align-items:baseline">🎵 Música E.R.<span style="flex:1"></span><button data-go="propias" style="border:0;background:none;color:var(--dim);font-size:13px;font-weight:700">Ver todas ›</button></div>`
     + `<div class="hs">${ep.length ? ep.map((x, i) => `<button class="cc" data-go="ep:${i}"><div class="im" style="background-image:${bgi(x.th)}"></div><div class="ct">${esc(x.t)}</div></button>`).join('')
       : `<button class="cc" data-go="propias"><div class="im" style="background-image:url('canciones/portada.jpg')"></div><div class="ct">Canciones propias</div></button>`}</div>`;
   const rl = radios(pred ? 'p' : null).slice(0, 15);
@@ -1053,7 +1071,6 @@ function homeHtml(){
   const hist = histList().slice(0, 12);
   if (hist.length) h += `<div class="sec">Escuchado hace poco</div><div class="hs">${hist.map((x, i) => `<button class="cc" data-go="h:${i}"><div class="im" style="background-image:${bgi(x.th)}"></div><div class="ct">${esc(x.t)}</div></button>`).join('')}</div>`;
   h += `<div class="sec">${pred ? 'Temas' : 'Categorías'}</div><div class="hs">${cats.map((c, i) => `<button class="cc" data-go="cat:${i}"><div class="im" style="background:${grad(i)}"><b>${esc(c[0])}</b><em>${c[2]}</em></div></button>`).join('')}</div>`;
-  h += `<div class="sec">${pred ? 'Predicadores' : 'Adoradores'}</div><div class="hs">${people.map((a, i) => `<button class="ar" data-go="p:${i}"><div class="ci" style="background:${grad(i + 2)}">${initials(a)}</div><div class="ct">${esc(a)}</div></button>`).join('')}</div>`;
   const f = follows().slice(0, 12);
   if (f.length) h += `<div class="sec">Tus canales</div><div class="hs">${f.map((c, i) => `<button class="ar" data-go="f:${i}"><div class="ci" style="background:#333 center/cover;background-image:${bgi(c.th)}"></div><div class="ct">${esc(c.t)}</div></button>`).join('')}</div>`;
   return h + '<div style="height:20px"></div>';
@@ -1067,7 +1084,7 @@ function libHtml(){
   const nPl = pls().length, nF = follows().length, nH = histList().length;
   return `<div class="topb"><button class="av" data-go="about">✝</button><div class="htitle" style="font-size:24px;margin-left:4px">Tu biblioteca</div><span style="flex:1"></span><button class="mn" style="font-size:28px;color:#fff" data-go="newpl">＋</button></div>`
     + `<div style="height:8px"></div>`
-    + `<button class="lrow" data-go="propias"><i style="background:#3a2a10 center/cover;background-image:url('canciones/portada.jpg')"></i><span><b>Edgardo Ruiz</b><small>Playlist · canciones propias</small></span></button>`
+    + `<button class="lrow" data-go="propias"><i style="background:#3a2a10 center/cover;background-image:url('canciones/portada.jpg')"></i><span><b>Música E.R.</b><small>Playlist · canciones propias</small></span></button>`
     + `<button class="lrow" data-go="follow"><i style="background:linear-gradient(135deg,#450af5,#8e8ee5)">⭐</i><span><b>Canales que sigues</b><small>${nF} ${nF === 1 ? 'canal' : 'canales'}</small></span></button>`
     + `<button class="lrow" data-go="radios"><i style="background:linear-gradient(135deg,#2ec4b6,#0b3c5d)">📻</i><span><b>Emisoras en vivo</b><small>${RADIOS.length} emisoras cristianas</small></span></button>`
     + `<button class="lrow" data-go="hist"><i style="background:linear-gradient(135deg,#ff6437,#f59b00)">🕘</i><span><b>Historial</b><small>${nH} ${nH === 1 ? 'canción' : 'canciones'}</small></span></button>`
@@ -1105,14 +1122,14 @@ document.addEventListener('click', e => {
   if (a === 'r') { const l = radios(pred ? 'p' : null).slice(0, 15); here = null; qname = 'Emisoras'; play(l, +b); return; }
   if (a === 'radios') { showRadios(pred ? 'p' : ''); return; }
   if (a === 'propias') { openPropias(); return; }
-  if (a === 'ep') { const l = propiasCache(); here = {k: 'propias'}; qname = 'Edgardo Ruiz'; play(l, +b); return; }
+  if (a === 'ep') { const l = propiasCache(); here = {k: 'propias'}; qname = 'Música E.R.'; play(l, +b); return; }
   if (a === 'pls') { setTab('lib'); goTab('lib'); return; }
   if (a === 'follow') { showFollowed(); return; }
   if (a === 'hist') { showHistory(); return; }
   if (a === 'paste') { pasteLink(); return; }
   if (a === 'newpl') { newPl(); return; }
   if (a === 'about') {
-    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.5'); return; }
+    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.6'); return; }
     sheet('Hosanna Music · propietario', [['🔑', 'Activar un teléfono', activarPage], ['📱', 'Teléfonos con Hosanna Music', telefonosPage],
       ['🔐', 'Cambiar la clave del servidor', gate],
       ['🔄', 'Buscar otra vez el servidor', () => { SRV = ''; store.set('srv', ''); findServer(true).then(() => toast('Servidor encontrado')).catch(e => toast(e.message)); }],
