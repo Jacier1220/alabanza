@@ -429,9 +429,32 @@ let here = null, origin = null;   // dónde está uno ahora / de dónde viene lo
 function nitida(th){
   if (!th) return th;
   const base = th.split('?')[0], m = base.match(/ytimg\.com\/vi(?:_webp)?\/([\w-]{11})\//);
-  if (m) return /maxresdefault\.jpg$/.test(base) ? base : 'https://i.ytimg.com/vi/' + m[1] + '/hq720.jpg';
+  // OJO iPhone: si se pide un tamaño que el video NO tiene, YouTube manda una imagen gris de 120×90 y Safari la muestra encima.
+  // Por eso solo se pide HD cuando el servidor ya dijo que existe (hq720/maxres); las demás se prueban antes (mejorYt).
+  if (m) {
+    if (/\/(hq720|maxresdefault)\.jpg$/.test(base)) return base;
+    const ok = MEJOR.get(m[1]); if (ok) return ok;
+    probarYt(m[1]);
+    return 'https://i.ytimg.com/vi/' + m[1] + '/hqdefault.jpg';
+  }
   if (/googleusercontent\.com|ggpht\.com/.test(th)) return th.replace(/=w\d+-h\d+[^/?]*$/, '=w800-h800-l90-rj').replace(/=s\d+[^/?]*$/, '=s800');
   return th;
+}
+const MEJOR = new Map(), PROBANDO = new Set();
+function probarYt(id){
+  if (PROBANDO.has(id)) return; PROBANDO.add(id);
+  const tam = ['maxresdefault', 'sddefault'];
+  const uno = k => { if (k >= tam.length) return;
+    const u = 'https://i.ytimg.com/vi/' + id + '/' + tam[k] + '.jpg', im = new Image();
+    im.onload = () => { if (im.naturalWidth > 200) { MEJOR.set(id, u); cambiarYt(id, u); } else uno(k + 1); };
+    im.onerror = () => uno(k + 1); im.src = u; };
+  setTimeout(() => uno(0), 50);
+}
+function cambiarYt(id, u){   // ya cargada: ponerla donde esté la chica
+  document.querySelectorAll('[style*="' + id + '"]').forEach(el => {
+    const b = el.style.backgroundImage; if (!b || b.indexOf(u) >= 0) return;
+    el.style.backgroundImage = `url('${u}'),` + b;
+  });
 }
 function bgi(th){
   if (!th) return 'none';
@@ -1451,7 +1474,7 @@ document.addEventListener('click', e => {
   if (a === 'paste') { pasteLink(); return; }
   if (a === 'newpl') { newPl(); return; }
   if (a === 'about') {
-    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.9'); return; }
+    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.10'); return; }
     sheet('Hosanna Music · propietario', [['🔑', 'Activar un teléfono', activarPage], ['📱', 'Teléfonos con Hosanna Music', telefonosPage],
       ['🔐', 'Cambiar la clave del servidor', gate],
       ['🔄', 'Buscar otra vez el servidor', () => { SRV = ''; store.set('srv', ''); findServer(true).then(() => toast('Servidor encontrado')).catch(e => toast(e.message)); }],
