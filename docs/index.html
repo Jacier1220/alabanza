@@ -93,7 +93,7 @@ button{font-family:inherit;cursor:pointer}
 .row:active{background:#ffffff12}
 .row.now .t1{color:var(--green)}
 .th{position:relative;flex:none;width:56px;height:56px;border-radius:4px;background:var(--card) center/cover}
-.th.wide{width:96px}
+.th.wide{width:var(--thw,56px)}  /* cuadradas como en el teléfono (web 3.11) */
 .th.round{border-radius:28px}
 .badge{position:absolute;right:3px;bottom:3px;font-size:11px;font-weight:700;background:#000c;padding:1px 5px;border-radius:4px}
 .tx{min-width:0;flex:1}
@@ -288,7 +288,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
 #fsleep.on{color:#4fa3ff}
 #fcov{width:calc(100vw - 40px);max-width:420px;margin:18px auto 22px;border-radius:10px;box-shadow:none}
 .frow{padding:0 22px}
-.ft{font-size:23px;font-weight:800}
+.ft{font-size:23px;font-weight:800;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #fc{color:#ffffff99;font-size:16px;padding-top:6px}
 #ffav{flex:none;width:44px;height:44px;border:0;background:none;color:#fff;display:flex;align-items:center;justify-content:center}
 #ffav.on{color:#ff2d55}
@@ -494,7 +494,7 @@ async function api(path, params){
       const r = await fetch(base + path + '?' + qs);
       if (r.status === 403) { gate(); throw new Error('Clave equivocada'); }
       if (!r.ok) throw new Error('El servidor respondió ' + r.status);
-      return await r.json();
+      const j = await r.json(); try { registrarItems(j); } catch (e) {} return j;
     } catch (e) { if (attempt === 1 || e.message === 'Clave equivocada') throw e; }
   }
 }
@@ -758,6 +758,7 @@ function upNext(){
 }
 function fullUpdate(){
   const it = queue[qi]; if (!it) return;
+  try { registrarItems(queue); } catch (e) {}
   $('ft').textContent = it.t;
   $('fc').textContent = it.c || '';
   $('fqn').textContent = qname || 'Hosanna Music';
@@ -848,6 +849,125 @@ setInterval(() => {
   $('finst').classList.add('fuera');
   setTimeout(() => { instK++; pintarInst(banda(it), instK); $('finst').classList.remove('fuera'); }, 700);
 }, 6000);
+
+// ============================================================ carátulas como Hosanna en el teléfono (web 3.11)
+// 1) si es de un álbum (YouTube Music): esa, grande.  2) si viene de un video: se busca la MISMA canción en
+// YouTube Music (servidor, /api/portada) y se usa la portada oficial.  3) si no hay: la imagen más grande del
+// video, sin franjas negras; y si es un MIX: más nítida y entera sobre la misma difuminada (como el teléfono).
+const ITEMS = new Map();          // id del video → {t, c, s, k}
+const HECHAS = new Map();         // id del video → imagen final (data:) o '' si se queda la de siempre
+const EN_CURSO = new Map();
+let PORTADAS = {}; try { PORTADAS = JSON.parse(localStorage.getItem('portadas') || '{}'); } catch (e) {}
+function guardarPortadas(){ const k = Object.keys(PORTADAS); if (k.length > 1500) k.slice(0, k.length - 1200).forEach(x => delete PORTADAS[x]); try { localStorage.setItem('portadas', JSON.stringify(PORTADAS)); } catch (e) {} }
+const idDe = th => { const m = /ytimg\.com\/vi(?:_webp)?\/([\w-]{11})\//.exec(th || ''); return m ? m[1] : null; };
+function registrarItems(o, prof){
+  prof = prof || 0; if (!o || prof > 6) return;
+  if (Array.isArray(o)) { o.forEach(x => registrarItems(x, prof + 1)); return; }
+  if (typeof o !== 'object') return;
+  if (typeof o.th === 'string' && o.t) { const id = idDe(o.th); if (id && !ITEMS.has(id)) ITEMS.set(id, {t: o.t, c: o.c || '', s: +o.s || 0, k: o.k || '', u: o.u || '', list: !!o.list}); }
+  for (const k in o) if (o[k] && typeof o[k] === 'object') registrarItems(o[k], prof + 1);
+}
+try { for (let i = 0; i < localStorage.length; i++) { const v = localStorage.getItem(localStorage.key(i)); if (v && v[0] === '[' || v && v[0] === '{') try { registrarItems(JSON.parse(v)); } catch (e) {} } } catch (e) {}
+
+function esMixT(t){   // igual que Portada.esMix del teléfono
+  if (!t) return false;
+  if (t.split('/').length >= 3) return true;
+  const n = ' ' + n0(t) + ' ';
+  return [' mix ', ' lo mejor ', ' exitos ', ' grandes ', ' horas ', ' hora ', ' recopilacion ', ' enganchados ', ' popurri ', ' medley ', ' coleccion ',
+    ' album completo ', ' sus mejores ', ' 15 ', ' 20 ', ' 25 ', ' 30 ', ' 40 ', ' 50 ', ' 100 ', ' alabanzas ', ' adoraciones ', ' canciones ', ' solo las ',
+    ' anos ', ' conmemorativo ', ' playlist ', ' lista '].some(x => n.includes(x));
+}
+function cargarImg(u){ return new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); im.src = u; }); }
+function lisaCol(d, w, h, k, col){
+  let s = 0, s2 = 0, c = 0; const n = col ? h : w;
+  for (let i = 0; i < n; i += 6) { const o = ((col ? i * w + k : k * w + i)) * 4, v = (d[o] + d[o + 1] + d[o + 2]) / 3; s += v; s2 += v * v; c++; }
+  const m = s / c; return s2 / c - m * m < 40 && m < 90;
+}
+function lienzo(w, h){ const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+// la imagen sin franjas negras (como sinBarras del teléfono), en un lienzo de máximo 900 de ancho
+function sinBarras(im){
+  const k = Math.min(1, 900 / im.naturalWidth), w = Math.round(im.naturalWidth * k), h = Math.round(im.naturalHeight * k);
+  const c = lienzo(w, h), x = c.getContext('2d'); x.drawImage(im, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data;
+  let l = 0, r = w - 1, t = 0, b = h - 1;
+  while (l < w / 3 && lisaCol(d, w, h, l, true)) l++;
+  while (r > w * 2 / 3 && lisaCol(d, w, h, r, true)) r--;
+  while (t < h / 3 && lisaCol(d, w, h, t, false)) t++;
+  while (b > h * 2 / 3 && lisaCol(d, w, h, b, false)) b--;
+  if (l < 6 && w - 1 - r < 6 && t < 6 && h - 1 - b < 6) return c;
+  const c2 = lienzo(r - l + 1, b - t + 1); c2.getContext('2d').drawImage(c, l, t, r - l + 1, b - t + 1, 0, 0, r - l + 1, b - t + 1);
+  return c2;
+}
+// más nítida (máscara de enfoque), un poco más de contraste y color: la misma imagen, mejor vista
+function mejorarImagen(c){
+  const w = c.width, h = c.height, x = c.getContext('2d');
+  const img = x.getImageData(0, 0, w, h), a = img.data;
+  const ch = lienzo(Math.max(1, w / 3 | 0), Math.max(1, h / 3 | 0)); ch.getContext('2d').drawImage(c, 0, 0, ch.width, ch.height);
+  const bl = lienzo(w, h), bx = bl.getContext('2d'); bx.imageSmoothingQuality = 'high'; bx.drawImage(ch, 0, 0, w, h);
+  const b = bx.getImageData(0, 0, w, h).data, k = 1.08, o = 128 * (1 - k), sat = 1.12;
+  const col = (r, g, bb) => { const gr = 0.299 * r + 0.587 * g + 0.114 * bb; return [gr + (r - gr) * sat, gr + (g - gr) * sat, gr + (bb - gr) * sat].map(v => v * k + o); };
+  for (let i = 0; i < a.length; i += 4) {
+    const p = col(a[i], a[i + 1], a[i + 2]), q = col(b[i], b[i + 1], b[i + 2]);
+    a[i] = p[0] + 0.7 * (p[0] - q[0]); a[i + 1] = p[1] + 0.7 * (p[1] - q[1]); a[i + 2] = p[2] + 0.7 * (p[2] - q[2]);
+  }
+  x.putImageData(img, 0, 0); return c;
+}
+// la imagen ENTERA dentro de un cuadrado, sobre la misma muy difuminada (sin cortarla)
+function mixCompleto(src){
+  const lado = Math.min(900, src.width), c = lienzo(lado, lado), x = c.getContext('2d');
+  const ch = lienzo(18, Math.max(1, Math.round(18 * src.height / src.width))); ch.getContext('2d').drawImage(src, 0, 0, ch.width, ch.height);
+  const bw = lado * src.width / src.height; x.imageSmoothingQuality = 'high';
+  x.drawImage(ch, (lado - bw) / 2, 0, bw, lado); x.fillStyle = 'rgba(0,0,0,.4)'; x.fillRect(0, 0, lado, lado);
+  const h = lado * src.height / src.width; x.drawImage(src, 0, (lado - h) / 2, lado, h);
+  return c;
+}
+let enCola = 0; const cola = [];
+function turno(f){ return new Promise(res => { const go = () => { enCola++; f().then(res, () => res(null)).finally(() => { enCola--; if (cola.length) cola.shift()(); }); }; enCola < 3 ? go() : cola.push(go); }); }
+async function portadaOficial(id, it){
+  if (id in PORTADAS) return PORTADAS[id] || null;
+  if (!KEY || !it || !it.t || esMixT(it.t) || it.k === 'channel' || it.list) return null;
+  try {
+    const r = await api('/api/portada', {t: it.t, c: it.c || ''});
+    PORTADAS[id] = r && r.u ? r.u.replace(/=w1200-h1200/, '=w800-h800') : ''; guardarPortadas();
+    return PORTADAS[id] || null;
+  } catch (e) { return null; }
+}
+function caratulaFinal(id){
+  if (HECHAS.has(id)) return Promise.resolve(HECHAS.get(id));
+  if (EN_CURSO.has(id)) return EN_CURSO.get(id);
+  const pr = turno(async () => {
+    const it = ITEMS.get(id);
+    let fin = '';
+    const of = await portadaOficial(id, it);
+    if (of && await cargarImg(of)) fin = of;
+    else {
+      let im = null;
+      for (const n of ['maxresdefault', 'hq720', 'sddefault', 'hqdefault']) { im = await cargarImg('https://i.ytimg.com/vi/' + id + '/' + n + '.jpg'); if (im && (im.naturalWidth >= 400 || n === 'hqdefault')) break; im = null; }
+      if (im) {
+        try {
+          let c = sinBarras(im);
+          const mix = it && (esMixT(it.t) || it.s > 900 || it.k === 'mix' || it.list);
+          if (mix && c.width > c.height * 1.2) c = mixCompleto(mejorarImagen(c));
+          fin = c.toDataURL('image/jpeg', 0.88);
+        } catch (e) { fin = ''; }
+      }
+    }
+    HECHAS.set(id, fin); if (HECHAS.size > 300) HECHAS.delete(HECHAS.keys().next().value);
+    EN_CURSO.delete(id); return fin;
+  });
+  EN_CURSO.set(id, pr); return pr;
+}
+function ponerCaratula(el){
+  const b = el.style.backgroundImage || ''; const id = idDe(b);
+  if (!id || el.dataset.car === id) return;
+  el.dataset.car = id;
+  caratulaFinal(id).then(fin => { if (fin && el.dataset.car === id && idDe(el.style.backgroundImage) === id) { el.style.backgroundImage = `url('${fin}')`; el.dataset.car = id; } });
+}
+const vistaCar = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { vistaCar.unobserve(e.target); ponerCaratula(e.target); } }), {rootMargin: '300px'}) : null;
+function revisarCar(el){ if (!(el instanceof Element)) return; const l = el.matches('[style*="ytimg.com/vi"]') ? [el] : []; el.querySelectorAll && l.push(...el.querySelectorAll('[style*="ytimg.com/vi"]')); l.forEach(x => { if (x.dataset.car === idDe(x.style.backgroundImage)) return; if (vistaCar && !x.closest('#full')) vistaCar.observe(x); else ponerCaratula(x); }); }
+new MutationObserver(ms => ms.forEach(m => { if (m.type === 'attributes') { if ((m.target.style.backgroundImage || '').includes('ytimg.com/vi')) { delete m.target.dataset.car; revisarCar(m.target); } } else m.addedNodes.forEach(revisarCar); }))
+  .observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['style']});
+revisarCar(document.body);
 
 // ------------------------------------------------------------ «Ir a la lista» y la Fila (como en Spotify)
 function irTexto(){
@@ -1474,7 +1594,7 @@ document.addEventListener('click', e => {
   if (a === 'paste') { pasteLink(); return; }
   if (a === 'newpl') { newPl(); return; }
   if (a === 'about') {
-    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.10'); return; }
+    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.11'); return; }
     sheet('Hosanna Music · propietario', [['🔑', 'Activar un teléfono', activarPage], ['📱', 'Teléfonos con Hosanna Music', telefonosPage],
       ['🔐', 'Cambiar la clave del servidor', gate],
       ['🔄', 'Buscar otra vez el servidor', () => { SRV = ''; store.set('srv', ''); findServer(true).then(() => toast('Servidor encontrado')).catch(e => toast(e.message)); }],
