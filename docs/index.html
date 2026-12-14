@@ -293,7 +293,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
   <button class="nb on" data-tab="home"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l9 7.5V21h-6.5v-6.5h-5V21H3V10.5z"/></svg>Inicio</button>
   <button class="nb" data-tab="buscar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>Encontrar</button>
   <button class="nb" data-tab="radio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="2.2"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.2 5.2a9.6 9.6 0 0 0 0 13.6M18.8 5.2a9.6 9.6 0 0 1 0 13.6"/></svg>Radio</button>
-  <button class="nb" data-tab="biblia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M6 3h12v18H6z"/><path d="M12 7v7M9.5 9.5h5"/></svg>Biblia</button>
   <button class="nb" data-tab="lib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 3v18M10 3v18M15 4l5 16"/></svg>Biblioteca</button>
 </nav>
 
@@ -1106,11 +1105,11 @@ function saludo(){ const h = new Date().getHours(); return h < 12 ? 'Buenos día
 function initials(n){ return n.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase(); }
 function grad(i){ const a = COLORS[i % COLORS.length], b = COLORS[(i + 3) % COLORS.length]; return `linear-gradient(135deg,${a},${b})`; }
 // ------------------------------------------------------------ INICIO igual al del teléfono (Hosanna 7.8, 2026-12-12)
-// filtros arriba: Todas / Música / Prédicas / Audio Biblia (en el teléfono, en una fila deslizable)
+// filtros arriba: Todas / Música / Prédicas (Audio Biblia y Biblia no van en la web: pedido del usuario)
 let filtro = 'todas';
 function modePills(){
   return `<div class="topb fil"><button class="av" data-go="about">✝</button>`
-    + [['todas', 'Todas'], ['musica', 'Música'], ['pred', 'Prédicas'], ['biblia', 'Audio Biblia']].map(([k, n]) =>
+    + [['todas', 'Todas'], ['musica', 'Música'], ['pred', 'Prédicas']].map(([k, n]) =>
       `<button class="pill${filtro === k ? ' on' : ''}" data-go="fil:${k}">${n}</button>`).join('') + `</div>`;
 }
 // lo que se toca en el inicio y abre una búsqueda: [texto, artista, título, modo]
@@ -1213,13 +1212,33 @@ function homeHtml(){
   }
   if (!soloM) h += secT('Estaciones de prédicas') + `<div class="hs">${Pn.slice(6, 12).map((p, k) => estacion(p, y(Pn, 7 + k), pastel[(k + 3) % 6], hb(p, null, 'Radio de ' + p, 'pred'))).join('')}</div>`;
   const f = follows().slice(0, 12);
-  if (f.length) h += secT('Tus canales', 'follow') + `<div class="hs">${f.map((c, i) => `<button class="ar tel" data-go="f:${i}"><div class="ci" style="background:#333 center/cover;background-image:${bgi(c.th)}"></div><div class="ct"><b>${esc(c.t)}</b></div></button>`).join('')}</div>`;
+  if (f.length) { h += secT('Tus canales', 'follow') + `<div class="hs">${f.map((c, i) => `<button class="ar tel" data-go="f:${i}">${fotoCanalHtml(c)}<div class="ct"><b>${esc(c.t)}</b></div></button>`).join('')}</div>`; repararCanales(); }
   return h + '<div style="height:20px"></div>';
 }
-function abrirBiblia(tabBiblia){
-  mode = 'pred';
-  if (tabBiblia) { stack = []; search('biblia narrada reina valera 1960', null, null); return; }
-  search('biblia narrada reina valera 1960', null, 'Audio Biblia');
+// «Tus canales»: los que se siguieron hace tiempo quedaron guardados SIN foto (gris en el iPhone)
+function caraConocida(t){ const k = ' ' + n0(t) + ' '; return ADORADORES.concat(PREDICADORES).find(n => k.includes(' ' + n0(n) + ' ')) || null; }
+function fotoCanalHtml(c){
+  const k = caraConocida(c.t), img = c.th ? bgi(c.th) : k ? caraFoto(k) : '';
+  return `<div class="ci${img ? ' foto' : ''}" style="background:${grad((c.t || '').length)};${img ? 'background-image:' + img : ''}">${esc(initials(c.t || '?'))}</div>`;
+}
+async function repararCanales(){
+  if (repararCanales.va) return;
+  { const all = follows(); let k = 0; for (const c of all) if (!c.th && caraConocida(c.t)) { c.th = new URL(cara(caraConocida(c.t)), location.href).href; k++; } if (k) store.set('canales', JSON.stringify(all)); }
+  if (!KEY) return;
+  const falta = follows().filter(c => !c.th && !(repararCanales.probados || (repararCanales.probados = new Set())).has(c.u));
+  if (!falta.length) return;
+  repararCanales.va = true;
+  let cambio = false;
+  for (const c of falta.slice(0, 8)) {
+    repararCanales.probados.add(c.u);
+    try {
+      const r = await api('/api/buscar', {q: c.t}), l = r.canales || [];
+      const m = l.find(x => x.u === c.u) || l.find(x => n0(x.t) === n0(c.t));
+      if (m && m.th) { const all = follows(); const x = all.find(z => z.u === c.u); if (x) { x.th = m.th; store.set('canales', JSON.stringify(all)); cambio = true; } }
+    } catch (e) {}
+  }
+  repararCanales.va = false;
+  if (cambio && tab === 'home' && stack.length === 0) { const y = scrollY; render([], homeHtml()); scrollTo(0, y); }
 }
 function showFavoritas(){
   push(); scrollTo(0, 0); here = {k: 'hist'}; qname = 'Favoritas';
@@ -1256,7 +1275,6 @@ function goTab(t){
   setTab(t); stack = []; viewId++; searchId++; curPl = null; here = null; msg('');
   if (t === 'home') render([], homeHtml());
   else if (t === 'radio') { render([{items: radios(null)}], `<div class="topb"><div class="htitle" style="font-size:24px">Radio</div></div><div class="sh" style="padding-top:4px">📻 Emisoras en vivo</div>`); qname = 'Emisoras'; }
-  else if (t === 'biblia') abrirBiblia(true);
   else if (t === 'buscar') { if ($('q').value.trim()) search($('q').value.trim()); else render([], browseHtml()); }
   else {
     render([{items: plItems()}], libHtml());
@@ -1276,7 +1294,7 @@ document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]'); if (!g) return;
   const [a, b] = g.dataset.go.split(':'), pred = mode === 'pred';
   if (a === 'mode') { mode = b; if (stack.length === 0) goTab(tab); else chrome(); return; }
-  if (a === 'fil') { if (b === 'biblia') { abrirBiblia(); return; } filtro = b; goTab('home'); return; }
+  if (a === 'fil') { filtro = b; goTab('home'); return; }
   if (a === 'hq') { const x = HQ[+b]; if (x) buscarComo(x[3], x[0], x[1], x[2]); return; }
   if (a === 'fav') { showFavoritas(); return; }
   if (a === 'fm') { const l = favoritas().slice(0, 5); here = {k: 'hist'}; qname = 'Tus favoritos'; play(l, +b); return; }
@@ -1297,7 +1315,7 @@ document.addEventListener('click', e => {
   if (a === 'paste') { pasteLink(); return; }
   if (a === 'newpl') { newPl(); return; }
   if (a === 'about') {
-    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.7'); return; }
+    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.8'); return; }
     sheet('Hosanna Music · propietario', [['🔑', 'Activar un teléfono', activarPage], ['📱', 'Teléfonos con Hosanna Music', telefonosPage],
       ['🔐', 'Cambiar la clave del servidor', gate],
       ['🔄', 'Buscar otra vez el servidor', () => { SRV = ''; store.set('srv', ''); findServer(true).then(() => toast('Servidor encontrado')).catch(e => toast(e.message)); }],
