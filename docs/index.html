@@ -265,6 +265,51 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
 .cc.lmd .im i{width:112px;height:80px;margin-top:4px;background:#333 center 20%/cover}
 .cc.lmd .im b{position:static;margin-top:5px;width:112px;padding:3px 0;text-align:center;color:#000;font-size:12px;border-radius:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rej{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:16px 10px;padding:8px 14px;justify-items:center}
+
+/* ===== reproductor grande igual al del teléfono (web 3.9) ===== */
+#full{display:flex;flex-direction:column}
+#full .fhead{flex:none}
+#fcov{width:min(calc(100vw - 40px),calc(100svh - 470px),420px)!important;height:auto!important;aspect-ratio:1;margin:10px auto 16px!important}
+.fbtns .pb{font-size:30px!important;width:56px;height:56px}
+.fbtns .fbig{font-size:34px!important}
+#finst{min-height:0!important;padding:4px 0 0!important}
+#fisvg svg{width:120px!important;height:62px!important}
+#finom{font-size:16px!important}#ficon{font-size:13px!important}
+#full{padding-bottom:0!important}
+#full>*{flex-shrink:0}
+.fbot2 #faddpl{width:auto;height:auto;border:0;border-radius:0;font-size:13px;line-height:normal}
+#fcov{width:min(calc(100vw - 40px),calc(100svh - 500px),420px)!important}
+.fbot2{margin-top:auto;padding:6px 6px calc(10px + env(safe-area-inset-bottom))!important}
+#full{background:#16181e}
+#fbg{filter:blur(70px) brightness(.38) saturate(.75);opacity:.9}
+#full::before{content:"";position:fixed;inset:0;background:linear-gradient(#16181e55,#0b0c10e6 70%);z-index:-1;pointer-events:none}
+.fhead{padding:0 8px}
+.fq b{display:block;font-size:12px;letter-spacing:.12em;color:#ffffffd0;font-weight:700}
+#fsleep.on{color:#4fa3ff}
+#fcov{width:calc(100vw - 40px);max-width:420px;margin:18px auto 22px;border-radius:10px;box-shadow:none}
+.frow{padding:0 22px}
+.ft{font-size:23px;font-weight:800}
+#fc{color:#ffffff99;font-size:16px;padding-top:6px}
+#ffav{flex:none;width:44px;height:44px;border:0;background:none;color:#fff;display:flex;align-items:center;justify-content:center}
+#ffav.on{color:#ff2d55}
+#ffav.on path{fill:#ff2d55}
+#fprog{width:calc(100% - 44px);margin:22px 22px 0;height:3px;background:linear-gradient(#ffffffcc,#ffffffcc) 0/var(--p,0%) 100% no-repeat,#ffffff2e}
+#fprog::-webkit-slider-thumb{width:14px;height:14px;border-radius:7px;background:#fff}
+.ftime{padding:8px 22px 0;font-size:13px;color:#ffffff99}
+.fbtns{padding:14px 18px 4px}
+.fbtns .pb{color:#fff}
+#fshuf,#frep{opacity:1!important}
+#fshuf:not(.on),#frep:not(.on){color:#ffffffd9}
+#fshuf.on,#frep.on{color:#4fa3ff}
+.fbig{width:88px!important;height:88px!important;border-radius:44px!important;background:#fff!important;color:#000!important}
+#finst{display:flex;flex-direction:column;align-items:center;min-height:150px;padding:6px 0 0;transition:opacity .7s}
+#finst.fuera{opacity:0}
+#fisvg svg{width:150px;height:84px;display:block}
+#finom{font-size:18px;font-weight:800;margin-top:4px}
+#ficon{color:#ffffff88;font-size:14px;margin-top:3px}
+.fbot2{display:flex;justify-content:space-around;padding:10px 6px 0}
+.fbot2 button{flex:1;border:0;background:none;color:#fff;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:500;padding:6px 0}
+.fbot2 button span{color:#ffffffd9}
 </style>
 </head>
 <body>
@@ -298,9 +343,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
 
 <div id="full">
   <div id="fbg"></div>
-  <div class="fhead"><button class="fi" id="fclose"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg></button><button class="fq" id="fq"><small>REPRODUCIENDO DESDE</small><b id="fqn">Hosanna Music</b></button><button class="fi" id="fmenu">⋮</button></div>
+  <div class="fhead"><button class="fi" id="fclose"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg></button><button class="fq" id="fq"><b>REPRODUCIENDO</b><small id="fqn" style="display:none"></small></button><button class="fi" id="fsleep"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button><button class="fi" id="fqueue"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h11M3 11h11M3 16h7"/><circle cx="17" cy="17" r="2.6"/><path d="M19.6 17V6l2.4 1"/></svg></button></div>
   <div id="fcov"></div>
-  <div class="frow"><div class="tx"><div class="ft" id="ft"></div><button id="fc"></button></div><button id="faddpl" title="Agregar a playlist">＋</button></div>
+  <div class="frow"><div class="tx"><div class="ft" id="ft"></div><button id="fc"></button></div><button id="ffav"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/></svg></button></div>
   <input id="fprog" type="range" min="0" max="1000" value="0">
   <div class="ftime"><span id="fcur">0:00</span><span id="fdur"></span></div>
   <div class="fbtns">
@@ -308,7 +353,14 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
     <button class="pb fbig" id="fplay"></button>
     <button class="pb" id="fnext"></button><button class="pb" id="frep"></button>
   </div>
-  <div class="fbot"><button id="fgo"></button><button id="flyr">🎤&nbsp; Letra</button><button id="fqueue">☰&nbsp; Fila</button></div>
+  <div id="finst"><div id="fisvg"></div><b id="finom"></b><small id="ficon"></small></div>
+  <div class="fbot2">
+    <button id="fdl"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg><span>Descargar</span></button>
+    <button id="faddpl"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h12M3 11h12M3 16h8M18 13v7M14.5 16.5h7"/></svg><span>Añadir a lista</span></button>
+    <button id="flyr"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="15" cy="8.5" r="4.5"/><path d="M11.8 11.7L4 19.5l1 1 7.8-7.8M8 16l1 1"/></svg><span>Letra</span></button>
+    <button id="fmenu"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/></svg><span>Más</span></button>
+  </div>
+  <button id="fgo" style="display:none"></button>
 </div>
 <audio id="au" preload="auto"></audio>
 <div id="sheet"><div class="box" id="sbox"></div></div>
@@ -359,6 +411,12 @@ const SV = (d, f) => `<svg viewBox="0 0 24 24" width="1em" height="1em" ${f ? 'f
 const IC = {play: SV('<path d="M8 5v14l11-7z"/>', 1), pause: SV('<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>', 1),
   prev: SV('<path d="M6 5h2.2v14H6zM20 5v14L9 12z"/>', 1), next: SV('<path d="M15.8 5H18v14h-2.2zM4 5l11 7-11 7z"/>', 1),
   shuf: SV('<path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>'), rep: SV('<path d="M17 2l4 4-4 4M3 11V10a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/>')};
+// controles del reproductor grande con línea fina, como en el teléfono
+const SVL = d => `<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const IC2 = {play: SVL('<path d="M8 5.5v13l10.5-6.5z"/>'), pause: SVL('<path d="M8.5 5.5v13M15.5 5.5v13"/>'),
+  prev: SVL('<path d="M6 5v14M19 5.5v13L8.5 12z"/>'), next: SVL('<path d="M18 5v14M5 5.5v13L15.5 12z"/>'),
+  shuf: SVL('<path d="M3 7h3.5c4.5 0 6.5 10 11 10H21M18 14l3 3-3 3M3 17h3.5c1.7 0 3-1.4 4-3M14 9.5c1-1.4 2-2.5 3.5-2.5H21M18 4l3 3-3 3"/>'),
+  rep: SVL('<path d="M4 12V9.5A2.5 2.5 0 0 1 6.5 7H19M16 4l3 3-3 3M20 12v2.5a2.5 2.5 0 0 1-2.5 2.5H5M8 20l-3-3 3-3"/>')};
 const COLORS = ['#ff6437','#0d73ec','#8400e7','#1db954','#e91e63','#f59b00','#148a08','#509bf5','#dc148c','#777777'];
 let mode = 'musica', tab = 'home';
 const $ = id => document.getElementById(id);
@@ -683,12 +741,90 @@ function fullUpdate(){
   $('fcov').style.backgroundImage = bgi(it.th);
   $('fbg').style.backgroundImage = bgi(it.th);
   $('fshuf').classList.toggle('on', shuffle);
-  $('frep').classList.toggle('on', repeat > 0); $('frep').innerHTML = IC.rep + (repeat === 2 ? '<sup style="font-size:11px;font-weight:800">1</sup>' : '');
+  $('frep').classList.toggle('on', repeat > 0); $('frep').innerHTML = IC2.rep + (repeat === 2 ? '<sup style="font-size:11px;font-weight:800">1</sup>' : '');
   syncPlay();
   if (esRadio(it)) { $('fcur').textContent = '● EN VIVO'; $('fdur').textContent = ''; $('fprog').value = 1000; $('fprog').style.setProperty('--p', '100%'); $('mline').firstElementChild.style.width = '100%'; }
   const ir = irTexto();
   $('fgo').textContent = ir ? '💿 ' + ir : '';
+  $('ffav').classList.toggle('on', isFav(it.u));
+  $('ffav').style.visibility = esRadio(it) ? 'hidden' : '';
+  instrumentos(it);
 }
+
+
+// ------------------------------------------------------------ ♡ favoritas, temporizador, descargar e instrumentos (como el teléfono)
+function favs(){ try { return JSON.parse(store.get('favs', '[]')); } catch(e) { return []; } }
+function isFav(u){ return favs().some(f => f.u === u); }
+function toggleFav(){
+  const it = queue[qi]; if (!it || esRadio(it)) return;
+  let l = favs();
+  if (isFav(it.u)) { l = l.filter(f => f.u !== it.u); toast('Quitada de Favoritas'); }
+  else { l.unshift({t: it.t, c: it.c || '', cu: it.cu || '', u: it.u, th: it.th || '', s: it.s || 0}); toast('♥ Guardada en Favoritas'); }
+  store.set('favs', JSON.stringify(l));
+  $('ffav').classList.toggle('on', isFav(it.u));
+}
+$('ffav').onclick = toggleFav;
+let sleepT = null, finCancion = false;
+function dormir(min){
+  clearTimeout(sleepT); sleepT = null; finCancion = false;
+  if (min === -1) finCancion = true;
+  else if (min > 0) sleepT = setTimeout(() => { sleepT = null; $('fsleep').classList.remove('on'); userPause(); toast('Temporizador: la música se detuvo'); }, min * 60000);
+  $('fsleep').classList.toggle('on', !!sleepT || finCancion);
+  toast(min === 0 ? 'Temporizador apagado' : min === -1 ? 'Se detiene al terminar la canción' : 'Se detiene en ' + min + ' minutos');
+}
+$('fsleep').onclick = () => sheet('Temporizador', [['🌙', '5 minutos', () => dormir(5)], ['🌙', '15 minutos', () => dormir(15)], ['🌙', '30 minutos', () => dormir(30)],
+  ['🌙', '45 minutos', () => dormir(45)], ['🌙', '1 hora', () => dormir(60)], ['♪', 'Al terminar la canción', () => dormir(-1)]]
+  .concat(sleepT || finCancion ? [['✕', 'Apagar el temporizador', () => dormir(0)]] : []), 'La música se detiene sola');
+$('fdl').onclick = () => {
+  const it = queue[qi]; if (!it) return;
+  if (esRadio(it)) { toast('Las emisoras en vivo no se pueden descargar'); return; }
+  if (esPropia(it)) { const a = document.createElement('a'); a.href = it.u; a.download = (it.t || 'cancion') + '.mp3'; document.body.appendChild(a); a.click(); a.remove(); return; }
+  findServer().then(base => { window.open(base + '/audio?u=' + encodeURIComponent(it.u) + '&k=' + encodeURIComponent(KEY), '_blank'); toast('Se abrió la canción: toca Compartir → Guardar en Archivos'); }).catch(e => toast(e.message));
+};
+
+// instrumentos dibujados con línea blanca, uno a la vez (6 s, con fundido)
+const LI = 'fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+const INST = {
+  'Batería': '<ellipse cx="30" cy="16" rx="13" ry="3"/><ellipse cx="92" cy="16" rx="13" ry="3"/><path d="M30 16v48M92 16v48M38 4l-8 12M84 4l8 12"/><rect x="40" y="22" width="16" height="9" rx="2"/><rect x="62" y="22" width="16" height="9" rx="2"/><circle cx="60" cy="48" r="15"/><circle cx="60" cy="48" r="11"/><rect x="26" y="36" width="18" height="12" rx="2"/><rect x="76" y="38" width="20" height="18" rx="2"/>',
+  'Piano': '<rect x="14" y="14" width="92" height="44" rx="3"/><path d="M14 30h92M27 30v28M40 30v28M53 30v28M66 30v28M79 30v28M92 30v28"/><path d="M23 30v14M35 30v14M49 30v14M62 30v14M75 30v14M88 30v14M101 30v14" stroke-width="5"/>',
+  'Guitarra': '<path d="M50 54c-10 10-30 6-30-6 0-8 8-10 10-14 3-6-2-10 4-14 6-4 12 0 14 4 3 4 8 3 12 4 8 2 10 16 0 22z"/><circle cx="40" cy="40" r="5"/><path d="M45 35l52-28M94 4l8 6M38 52l12-6"/>',
+  'Eléctrica': '<path d="M26 58c-8-4-8-14 0-18 4-2 2-8 8-10 6-2 8 4 14 2l8-4c4 4-2 10 2 14 6 6-2 16-10 12-6 6-14 8-22 4z"/><path d="M48 38l50-30M95 5l8 6M32 48h12M34 52h10"/>',
+  'Bajo': '<path d="M24 60c-8-4-6-14 0-18 4-3 2-9 8-11 6-2 9 4 14 2l6-3c4 4-2 10 2 13 5 6-3 15-10 12-6 6-12 8-20 5z"/><path d="M46 38l58-34M101 1l6 6M30 50h12"/>',
+  'Violín': '<path d="M44 12c-8 0-10 8-6 14-6 4-8 10-4 16-6 6-4 18 10 18s16-12 10-18c4-6 2-12-4-16 4-6 2-14-6-14z"/><path d="M44 2v58M40 30h8M78 8L20 62"/>',
+  'Trompeta': '<path d="M14 34h56l26-14v36L70 42H14z"/><path d="M30 34v-8h4v8M42 34v-8h4v8M54 34v-8h4v8M22 42c0 8 30 8 30 0"/>',
+  'Saxofón': '<path d="M70 6c-6 0-8 4-8 8v30c0 10-6 16-16 16s-16-6-16-14c0-6 4-8 8-8h6"/><path d="M62 10l14-6M54 22h8M54 30h8M54 38h8"/><circle cx="58" cy="24" r="1.5"/>',
+  'Pandero': '<circle cx="60" cy="36" r="24"/><circle cx="60" cy="36" r="19"/><circle cx="60" cy="12" r="3"/><circle cx="84" cy="36" r="3"/><circle cx="60" cy="60" r="3"/><circle cx="36" cy="36" r="3"/>',
+  'Acordeón': '<rect x="14" y="16" width="20" height="40" rx="3"/><rect x="86" y="16" width="20" height="40" rx="3"/><path d="M34 18l8 36 8-36 8 36 8-36 8 36 8-36"/><circle cx="24" cy="26" r="1.6"/><circle cx="24" cy="36" r="1.6"/><circle cx="24" cy="46" r="1.6"/><path d="M90 24h12M90 32h12M90 40h12M90 48h12"/>'
+};
+const BANDAS = [['Batería', 'Piano', 'Guitarra', 'Eléctrica'], ['Piano', 'Violín', 'Guitarra', 'Bajo'], ['Guitarra', 'Batería', 'Bajo', 'Piano'],
+  ['Eléctrica', 'Batería', 'Bajo', 'Piano'], ['Violín', 'Piano', 'Guitarra', 'Bajo']];
+function banda(it){
+  const t = n0((it.t || '') + ' ' + (it.c || ''));
+  if (/vallenat|acordeon/.test(t)) return ['Acordeón', 'Guitarra', 'Bajo', 'Pandero'];
+  if (/coro|jubilo|alegre|fiesta|danza/.test(t)) return ['Pandero', 'Batería', 'Trompeta', 'Bajo'];
+  if (/salsa|merengue/.test(t)) return ['Trompeta', 'Saxofón', 'Piano', 'Bajo'];
+  if (/himno|piano|instrumental|orar|oracion/.test(t)) return ['Piano', 'Violín', 'Guitarra', 'Bajo'];
+  let h = 0; for (const c of it.u || '') h = (h * 31 + c.charCodeAt(0)) | 0;
+  return BANDAS[Math.abs(h) % BANDAS.length];
+}
+let instU = '', instK = 0, instT = null;
+function pintarInst(b, k){
+  const n = b[k % b.length], otros = b.filter(x => x !== n).slice(0, 3).map(x => x.toLowerCase());
+  $('fisvg').innerHTML = `<svg viewBox="0 0 120 66" ${LI}>${INST[n]}</svg>`;
+  $('finom').textContent = n; $('ficon').textContent = 'con ' + otros.join(' · ');
+}
+function instrumentos(it){
+  if (esRadio(it)) { $('finst').style.visibility = 'hidden'; return; }
+  $('finst').style.visibility = '';
+  if (instU === it.u) return;
+  instU = it.u; instK = 0; pintarInst(banda(it), 0);
+}
+setInterval(() => {
+  const it = queue[qi];
+  if (!it || esRadio(it) || au.paused || !$('full').classList.contains('open')) return;
+  $('finst').classList.add('fuera');
+  setTimeout(() => { instK++; pintarInst(banda(it), instK); $('finst').classList.remove('fuera'); }, 700);
+}, 6000);
 
 // ------------------------------------------------------------ «Ir a la lista» y la Fila (como en Spotify)
 function irTexto(){
@@ -728,7 +864,7 @@ function filaSheet(){
 }
 function playerMenu(){
   const it = queue[qi]; if (!it) return;
-  const ops = [['＋', 'Agregar a playlist', () => addToPl(it)]];
+  const ops = [['♥', isFav(it.u) ? 'Quitar de Favoritas' : 'Guardar en Favoritas', toggleFav], ['＋', 'Agregar a playlist', () => addToPl(it)]];
   if (!esRadio(it)) ops.unshift(['🎤', 'Letra', abrirLetra]);
   const ir = irTexto();
   if (ir) ops.push(['💿', ir, irA]);
@@ -786,7 +922,7 @@ function pickNext(){
   return qi + 1 < queue.length ? qi + 1 : (repeat === 1 && queue.length ? 0 : -1);
 }
 function next(){ const n = nextIndex(); if (n >= 0) start(n); }
-function ended(){ if (repeat === 2) { au.currentTime = 0; au.play().catch(()=>{}); } else next(); }
+function ended(){ if (finCancion) { finCancion = false; $('fsleep').classList.remove('on'); userPause(); toast('Temporizador: la música se detuvo'); return; } if (repeat === 2) { au.currentTime = 0; au.play().catch(()=>{}); } else next(); }
 function prev(){ if (au.currentTime > 5) au.currentTime = 0; else if (qi > 0) start(qi - 1); }
 au.addEventListener('ended', ended);
 // si se traba: volver a pedir desde el mismo segundo (hasta 3 veces), luego pasar a la siguiente
@@ -816,10 +952,10 @@ function preNext(){
   preDone = queue[n].u;
   api('/api/pre', {u: queue[n].u}).catch(()=>{});
 }
-function syncPlay(){ const i = au.paused ? IC.play : IC.pause; if ($('bplay').innerHTML !== i) { $('bplay').innerHTML = i; $('fplay').innerHTML = i; } }
+function syncPlay(){ const i = au.paused ? IC.play : IC.pause; if ($('bplay').innerHTML !== i) { $('bplay').innerHTML = i; $('fplay').innerHTML = au.paused ? IC2.play : IC2.pause; } }
 ['play', 'playing', 'pause', 'ended', 'emptied'].forEach(ev => au.addEventListener(ev, () => setTimeout(syncPlay, 0)));
 au.addEventListener('pause', volverSola);
-syncPlay(); $('bnext').innerHTML = IC.next; $('fnext').innerHTML = IC.next; $('fprev').innerHTML = IC.prev; $('fshuf').innerHTML = IC.shuf;
+syncPlay(); $('bnext').innerHTML = IC.next; $('fnext').innerHTML = IC2.next; $('fprev').innerHTML = IC2.prev; $('fshuf').innerHTML = IC2.shuf; $('fplay').innerHTML = au.paused ? IC2.play : IC2.pause;
 // El iPhone pausa la música cuando llegan notificaciones (sonido, Siri, aviso de llamada). Si la pausa NO la
 // pidió la persona, se intenta seguir sola unas veces; y al volver a la página también.
 let quiero = false, reintentos = [];
@@ -1242,9 +1378,9 @@ async function repararCanales(){
 }
 function showFavoritas(){
   push(); scrollTo(0, 0); here = {k: 'hist'}; qname = 'Favoritas';
-  const l = favoritas();
-  msg(l.length ? '' : 'Todavía no tienes favoritas.\nLo que más escuches va a aparecer aquí.');
-  render([{items: l}], backHead0('♥ Favoritas', l.length ? 'Lo que más escuchas' : '', l.length));
+  const l = favs();
+  msg(l.length ? '' : 'Todavía no tienes favoritas.\nToca ♡ en el reproductor para guardar una canción aquí.');
+  render([{items: l}], backHead0('♥ Favoritas', l.length ? l.length + (l.length === 1 ? ' canción' : ' canciones') : '', l.length));
 }
 function showGente(pred){
   push(); scrollTo(0, 0); here = null;
@@ -1315,7 +1451,7 @@ document.addEventListener('click', e => {
   if (a === 'paste') { pasteLink(); return; }
   if (a === 'newpl') { newPl(); return; }
   if (a === 'about') {
-    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.8'); return; }
+    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.9'); return; }
     sheet('Hosanna Music · propietario', [['🔑', 'Activar un teléfono', activarPage], ['📱', 'Teléfonos con Hosanna Music', telefonosPage],
       ['🔐', 'Cambiar la clave del servidor', gate],
       ['🔄', 'Buscar otra vez el servidor', () => { SRV = ''; store.set('srv', ''); findServer(true).then(() => toast('Servidor encontrado')).catch(e => toast(e.message)); }],
