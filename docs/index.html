@@ -695,8 +695,9 @@ function srcFor(base, it){
   return base + '/audio?' + q;
 }
 function play(list, i){ queue = list.slice(); played = new Set(); upcomingFor = -1; origin = here; start(i); }
-async function start(i){
+async function start(i, delCruce){
   if (i < 0 || i >= queue.length) return;
+  if (!delCruce) cruceCancel();
   qi = i; played.add(i); fails = 0;
   const it = queue[i];
   $('mini').style.display = 'block';
@@ -1005,9 +1006,117 @@ function filaSheet(){
   if ($('qgo')) $('qgo').onclick = irA;
   $('sheet').classList.add('open');
 }
+// ------------------------------------------------------------ cruce suave entre canciones (como Hosanna del teléfono)
+// El iPhone no deja bajar el volumen de <audio>. Para el cruce suenan dos copias por Web Audio: xa = la que
+// termina (va bajando) y xb = la que entra (va subiendo), mientras «au» queda en silencio. Al acabar el cruce,
+// «au» sigue la canción nueva desde el mismo segundo. Solo con la página a la vista; con la pantalla bloqueada
+// pasa de una a otra como antes (sin cruce, pero sin que se pare la música).
+let cruceSeg = +store.get('cruce', '6');
+let actx = null, xa = null, xb = null, ga = null, gb = null, cruzando = false, xPrep = '', xTimer = null;
+function cruceEl(){ const a = new Audio(); a.crossOrigin = 'anonymous'; a.preload = 'auto'; a.playsInline = true; a.setAttribute('playsinline', ''); return a; }
+function cruceCtx(){
+  if (actx) return actx;
+  try {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    xa = cruceEl(); xb = cruceEl();
+    ga = actx.createGain(); gb = actx.createGain(); ga.gain.value = 0; gb.gain.value = 0;
+    actx.createMediaElementSource(xa).connect(ga); ga.connect(actx.destination);
+    actx.createMediaElementSource(xb).connect(gb); gb.connect(actx.destination);
+  } catch (e) { actx = null; }
+  return actx;
+}
+// el sonido de la página solo se puede encender con un toque de la persona
+['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => {
+  if (!cruceSeg) return;
+  const c = cruceCtx(); if (c && c.state !== 'running') c.resume().catch(()=>{});
+}, {passive: true}));
+function cruzable(it){ return !!it && !esRadio(it) && (esPropia(it) || (it.s > 0 && it.s <= 900)); }
+async function srcCruce(it){
+  if (esPropia(it)) return it.u;
+  return (await findServer(false)) + '/audio?u=' + encodeURIComponent(it.u) + '&k=' + encodeURIComponent(KEY);
+}
+function cruceCancel(){
+  clearTimeout(xTimer);
+  if (!cruzando) return;
+  cruzando = false;
+  au.muted = false;
+  try { ga.gain.cancelScheduledValues(0); gb.gain.cancelScheduledValues(0); ga.gain.value = 0; gb.gain.value = 0; } catch (e) {}
+  if (xa) xa.pause(); if (xb) xb.pause();
+}
+function curva(desde, hasta, n){
+  const v = new Float32Array(n);
+  for (let k = 0; k < n; k++) { const t = k / (n - 1); v[k] = desde > hasta ? Math.cos(t * Math.PI / 2) : Math.sin(t * Math.PI / 2); }
+  return v;
+}
+function esperar(el, ev, ms){ return new Promise(ok => { const t = setTimeout(ok, ms); el.addEventListener(ev, () => { clearTimeout(t); ok(); }, {once: true}); }); }
+async function cruzar(n){
+  const it = queue[qi], nx = queue[n], miQi = qi;
+  cruzando = true;
+  try {
+    // 1) la copia de la que termina empieza a sonar en el mismo segundo y la original se calla
+    xa.currentTime = au.currentTime + 0.15;
+    await xa.play();
+    if (!cruzando || qi !== miQi) return;
+    xa.currentTime = au.currentTime;
+    ga.gain.cancelScheduledValues(0); ga.gain.value = 1; au.muted = true;
+    // 2) entra la nueva desde abajo
+    xb.currentTime = 0;
+    await xb.play();
+    if (!cruzando) return;
+    const F = Math.max(1.5, Math.min(cruceSeg, realDur() - au.currentTime - 0.2)), t0 = actx.currentTime + 0.02;
+    ga.gain.cancelScheduledValues(0); gb.gain.cancelScheduledValues(0);
+    ga.gain.setValueCurveAtTime(curva(1, 0, 64), t0, F);
+    gb.gain.setValueCurveAtTime(curva(0, 1, 64), t0, F);
+    // 3) «au» ya pasa a la nueva (callada) para que la pantalla, el historial y lo demás cambien
+    upcomingFor = -1;
+    await start(n, true);
+    xTimer = setTimeout(entregar, F * 1000 + 80);
+  } catch (e) {
+    cruceCancel();
+  }
+}
+// al terminar el cruce, «au» sigue la nueva desde el mismo segundo y las copias se apagan
+async function entregar(){
+  if (!cruzando) return;
+  xa.pause();
+  try {
+    if (au.paused) await au.play();
+    if (Math.abs(au.currentTime - xb.currentTime) > 0.2) { au.currentTime = xb.currentTime + 0.05; await esperar(au, 'seeked', 3000); }
+    if (au.readyState < 3) await esperar(au, 'canplay', 4000);
+  } catch (e) {}
+  if (!cruzando) return;
+  au.muted = false;
+  gb.gain.cancelScheduledValues(0);
+  gb.gain.setValueAtTime(1, actx.currentTime);
+  gb.gain.linearRampToValueAtTime(0, actx.currentTime + 0.15);
+  setTimeout(() => { xb.pause(); cruzando = false; }, 200);
+}
+au.addEventListener('timeupdate', async () => {
+  if (cruzando || !cruceSeg || repeat === 2 || finCancion || au.paused) return;
+  const it = queue[qi], d = realDur(); if (!d || !cruzable(it)) return;
+  const left = d - au.currentTime;
+  if (left > cruceSeg + 25 || left < 1.5) return;
+  if (upcomingFor !== qi) { upcoming = pickNext(); upcomingFor = qi; }
+  const n = upcoming, nx = queue[n];
+  if (n < 0 || !cruzable(nx)) return;
+  if (!cruceCtx() || actx.state !== 'running' || document.visibilityState !== 'visible') return;
+  const clave = it.u + '|' + qi + '|' + nx.u;
+  if (xPrep !== clave) {   // unos segundos antes se dejan listas las dos copias
+    xPrep = clave;
+    try { xa.src = await srcCruce(it); xb.src = await srcCruce(nx); xa.load(); xb.load(); } catch (e) { xPrep = ''; }
+    return;
+  }
+  if (left <= cruceSeg + 0.3 && xa.readyState >= 2 && xb.readyState >= 2) cruzar(n);
+});
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') cruceCancel(); });
+function cruceMenu(){
+  const pon = s => { cruceSeg = s; store.set('cruce', String(s)); if (s) { const c = cruceCtx(); if (c) c.resume().catch(()=>{}); } toast(s ? 'Cruce de ' + s + ' segundos' : 'Cruce apagado'); };
+  sheet('Cruce entre canciones', [['✕', 'Apagado', () => pon(0)], ['🔀', '3 segundos', () => pon(3)], ['🔀', '6 segundos', () => pon(6)],
+    ['🔀', '10 segundos', () => pon(10)], ['🔀', '12 segundos', () => pon(12)]], 'La que termina baja poco a poco y la nueva entra suave. Con la pantalla bloqueada pasa normal.');
+}
 function playerMenu(){
   const it = queue[qi]; if (!it) return;
-  const ops = [['♥', isFav(it.u) ? 'Quitar de Favoritas' : 'Guardar en Favoritas', toggleFav], ['＋', 'Agregar a playlist', () => addToPl(it)]];
+  const ops = [['🔀', 'Cruce entre canciones: ' + (cruceSeg ? cruceSeg + ' s' : 'apagado'), cruceMenu], ['♥', isFav(it.u) ? 'Quitar de Favoritas' : 'Guardar en Favoritas', toggleFav], ['＋', 'Agregar a playlist', () => addToPl(it)]];
   if (!esRadio(it)) ops.unshift(['🎤', 'Letra', abrirLetra]);
   const ir = irTexto();
   if (ir) ops.push(['💿', ir, irA]);
@@ -1103,7 +1212,7 @@ syncPlay(); $('bnext').innerHTML = IC.next; $('fnext').innerHTML = IC2.next; $('
 // pidió la persona, se intenta seguir sola unas veces; y al volver a la página también.
 let quiero = false, reintentos = [];
 au.addEventListener('play', () => { quiero = true; });
-function userPause(){ quiero = false; reintentos.forEach(clearTimeout); reintentos = []; au.pause(); }
+function userPause(){ cruceCancel(); quiero = false; reintentos.forEach(clearTimeout); reintentos = []; au.pause(); }
 function volverSola(){
   if (!quiero || au.ended) return;
   reintentos.forEach(clearTimeout);
@@ -1594,7 +1703,7 @@ document.addEventListener('click', e => {
   if (a === 'paste') { pasteLink(); return; }
   if (a === 'newpl') { newPl(); return; }
   if (a === 'about') {
-    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.11'); return; }
+    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.12'); return; }
     sheet('Hosanna Music · propietario', [['🔑', 'Activar un teléfono', activarPage], ['📱', 'Teléfonos con Hosanna Music', telefonosPage],
       ['🔐', 'Cambiar la clave del servidor', gate],
       ['🔄', 'Buscar otra vez el servidor', () => { SRV = ''; store.set('srv', ''); findServer(true).then(() => toast('Servidor encontrado')).catch(e => toast(e.message)); }],
