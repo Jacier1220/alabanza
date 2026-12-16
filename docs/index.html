@@ -305,6 +305,11 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
 .fbot2{display:flex;justify-content:space-evenly;padding:10px 6px 0}
 .fbot2 button{flex:none;border:0;background:none;color:#fff;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:500;padding:6px 0}
 .fbot2 button span{color:#ffffffd9;white-space:nowrap}
+/* descargas sin internet (web 3.15) */
+.dlok{color:var(--green);font-weight:800}
+.dlpe{color:#f5c542;font-weight:800}
+.row.sinred{opacity:.35}
+#dlbar{display:none;position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 6px);z-index:60;background:#1db954;color:#06170c;font-weight:700;font-size:13px;padding:7px 14px;border-radius:18px;box-shadow:0 4px 14px rgba(0,0,0,.45);white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -500,8 +505,9 @@ function rowHtml(it, i){
     : kind === 'mypl' ? 'Playlist' : list ? 'Lista' : 'Canción';
   const badge = kind === 'radio' ? '' : list ? (it.n ? it.n + ' ♪' : '') : time(it.s);
   const now = !list && queue[qi] && queue[qi].u === it.u ? ' now' : '';
-  return `<div class="row${now}" data-i="${i}"><div class="th ${cls}" style="background-image:${bgi(it.th)}">${badge ? `<span class="badge">${badge}</span>` : ''}</div>
-    <div class="tx"><div class="t1">${now ? '<span style="color:var(--green)">♫ </span>' : ''}${esc(it.t)}</div><div class="t2">${label}${it.c ? ' · ' + esc(it.c) : ''}</div></div>${list ? '' : `<button class="mn" data-m="${i}">⋮</button>`}</div>`;
+  const sinred = !list && kind !== 'radio' && !navigator.onLine && !bajada(it) ? ' sinred' : '';
+  return `<div class="row${now}${sinred}" data-i="${i}"><div class="th ${cls}" style="background-image:${bgi(it.th)}">${badge ? `<span class="badge">${badge}</span>` : ''}</div>
+    <div class="tx"><div class="t1">${now ? '<span style="color:var(--green)">♫ </span>' : ''}${esc(it.t)}</div><div class="t2">${list ? '' : dlMarca(it)}${label}${it.c ? ' · ' + esc(it.c) : ''}</div></div>${list ? '' : `<button class="mn" data-m="${i}">⋮</button>`}</div>`;
 }
 
 let rows = [];
@@ -534,7 +540,7 @@ function chrome(){
 // que el servidor averigüe de antemano las primeras canciones que se ven (así al tocarlas arrancan de una)
 const prepped = new Set();
 function prep(items){
-  const us = items.filter(x => x && !x.list && x.u && !esRadio(x) && !esPropia(x) && !prepped.has(x.u)).slice(0, 8).map(x => x.u);
+  const us = items.filter(x => x && !x.list && x.u && !esRadio(x) && !esPropia(x) && !bajada(x) && !prepped.has(x.u)).slice(0, 8).map(x => x.u);
   if (!us.length || !KEY) return;
   us.forEach(u => prepped.add(u));
   api('/api/prep', {us: us.join('\n')}).catch(()=>{});
@@ -664,7 +670,8 @@ function showListData(it, r){
       window._owner = it;
       const own = it.k !== 'mix' && it.c && it.c !== 'YouTube'
         ? `<div class="btns" style="padding-top:0"><button class="chbtn" onclick="ownerChannel()">👤 ${esc(it.c)} <span>› Ir al canal</span></button></div>` : '';
-      render([{items: r}], backHead(it.t, (it.k === 'album' ? 'Álbum' : it.k === 'mix' ? 'Mix' : 'Lista') + ' · ' + r.length + ' canciones', r.length) + own);
+      const dlb = r.some(descargable) ? `<div class="btns" style="padding-top:0">${dlBoton('l:' + it.u, r)}</div>` : '';
+      render([{items: r}], backHead(it.t, (it.k === 'album' ? 'Álbum' : it.k === 'mix' ? 'Mix' : 'Lista') + ' · ' + r.length + ' canciones', r.length) + own + dlb);
     }
 }
 
@@ -692,6 +699,9 @@ function play(list, i){ queue = list.slice(); played = new Set(); upcomingFor = 
 async function start(i, delCruce){
   if (i < 0 || i >= queue.length) return;
   if (!delCruce) cruceCancel();
+  const salto = sinRedSalto(i);   // sin internet: solo suenan las descargadas
+  if (salto === -2) { toast('Sin internet: esta canción no está descargada'); return; }
+  if (salto >= 0) i = salto;
   qi = i; played.add(i); fails = 0;
   const it = queue[i];
   $('mini').style.display = 'block';
@@ -699,6 +709,7 @@ async function start(i, delCruce){
   $('cov').style.backgroundImage = bgi(it.th);
   try {
     if (esRadio(it)) au.src = radioStream(it);   // emisora: suena directo, sin el servidor de la casa
+    else if (bajada(it)) au.src = await dlSrc(it);   // descargada: desde la memoria del iPhone, sin internet
     else if (esPropia(it)) au.src = it.u;   // canción propia: el MP3 directo
     else au.src = srcFor(await findServer(false), it);
     await au.play();
@@ -796,9 +807,17 @@ $('fsleep').onclick = () => sheet('Temporizador', [['🌙', '5 minutos', () => d
 $('fdl').onclick = () => {
   const it = queue[qi]; if (!it) return;
   if (esRadio(it)) { toast('Las emisoras en vivo no se pueden descargar'); return; }
+  // ahora: se guarda DENTRO de Hosanna (✓) para escucharla sin internet
+  if (bajada(it)) { sheet('Ya está descargada', [['🗑', 'Quitar la descarga', async () => { await dlQuitar([it]); toast('Quitada del iPhone'); }], ['📁', 'Guardar también en Archivos', () => archivos(it)]], 'Suena sin internet', it.th); return; }
+  if (!descargable(it)) { sheet('Esta no se descarga aquí', [['📁', 'Guardar en Archivos', () => archivos(it)]], 'Los mix y prédicas de más de 15 minutos no se guardan en Hosanna', it.th); return; }
+  if (DLPEND.has(dlId(it))) { toast('Ya se está descargando'); return; }
+  if (!navigator.onLine) { toast('Sin internet: para descargar hace falta conexión'); return; }
+  descargar([it]); toast('⬇ Descargando… cuando termine sale ✓ y suena sin internet');
+};
+function archivos(it){
   if (esPropia(it)) { const a = document.createElement('a'); a.href = it.u; a.download = (it.t || 'cancion') + '.mp3'; document.body.appendChild(a); a.click(); a.remove(); return; }
   findServer().then(base => { window.open(base + '/audio?u=' + encodeURIComponent(it.u) + '&k=' + encodeURIComponent(KEY), '_blank'); toast('Se abrió la canción: toca Compartir → Guardar en Archivos'); }).catch(e => toast(e.message));
-};
+}
 
 // ============================================================ carátulas como Hosanna en el teléfono (web 3.11)
 // 1) si es de un álbum (YouTube Music): esa, grande.  2) si viene de un video: se busca la MISMA canción en
@@ -986,6 +1005,7 @@ function cruceDormir(){ if (actx && !cruzando && actx.state === 'running') actx.
 }, {passive: true}));
 function cruzable(it){ return !!it && !esRadio(it) && (esPropia(it) || (it.s > 0 && it.s <= 900)); }
 async function srcCruce(it){
+  if (bajada(it)) return dlSrc(it, true);
   if (esPropia(it)) return it.u;
   return (await findServer(false)) + '/audio?u=' + encodeURIComponent(it.u) + '&k=' + encodeURIComponent(KEY);
 }
@@ -1144,6 +1164,7 @@ function resume(){
   const it = queue[qi]; if (!it) return;
   if (esRadio(it)) { au.src = radioStream(it); au.play().catch(()=>{}); return; }
   const t = au.currentTime;
+  if (bajada(it)) { dlSrc(it).then(s => { au.src = s; au.addEventListener('loadedmetadata', () => { if (t > 1) au.currentTime = t; }, {once: true}); au.play().catch(()=>{}); }).catch(() => next()); return; }
   if (esPropia(it)) { au.src = it.u; au.addEventListener('loadedmetadata', () => { if (t > 1) au.currentTime = t; }, {once: true}); au.play().catch(()=>{}); return; }
   findServer(fails > 1).then(base => {
     if (fails >= 2) noHls.add(it.u);   // si la forma por pedacitos falló dos veces, se prueba la directa
@@ -1161,7 +1182,7 @@ let preDone = '';
 function preNext(){
   if (upcomingFor !== qi) { upcoming = pickNext(); upcomingFor = qi; }
   const n = upcoming;
-  if (n < 0 || !queue[n] || preDone === queue[n].u || esRadio(queue[n]) || esPropia(queue[n])) return;
+  if (n < 0 || !queue[n] || preDone === queue[n].u || esRadio(queue[n]) || esPropia(queue[n]) || bajada(queue[n]) || !navigator.onLine) return;
   if (queue[n].s > 900 || (queue[qi] && queue[qi].s > 900)) return;   // prédicas largas: no se bajan por adelantado
   preDone = queue[n].u;
   api('/api/pre', {u: queue[n].u}).catch(()=>{});
@@ -1302,7 +1323,7 @@ function openPlaylist(id){
   curPl = id; qname = p.name; scrollTo(0,0); here = {k: 'pl', id};
   const n = p.songs.length;
   msg(n ? '' : 'Esta playlist está vacía.\nBusca una canción, toca ⋮ y luego «Agregar a playlist».\nO mientras suena, en el reproductor grande toca ＋.');
-  render([{items: p.songs}], backHead0(p.name, 'Playlist · ' + n + (n === 1 ? ' canción' : ' canciones'), n, `<button class="btn" onclick="plMenu('${p.id}')">Opciones</button>`));
+  render([{items: p.songs}], backHead0(p.name, 'Playlist · ' + n + (n === 1 ? ' canción' : ' canciones'), n, `<button class="btn" onclick="plMenu('${p.id}')">Opciones</button>` + (n ? dlBoton('pl:' + p.id, p.songs) : '')));
 }
 function plMenu(id){
   const p = pls().find(x => x.id === id); if (!p) return;
@@ -1320,6 +1341,7 @@ function addToPl(it){
     const m = pls(), q = m.find(x => x.id === p.id);
     if (q.songs.some(x => x.u === it.u)) { toast('Ya estaba en «' + q.name + '»'); return; }
     q.songs.push(plSong(it)); savePls(m); toast('Agregada a «' + q.name + '»');
+    if (q.dl) descargar([it]);   // playlist descargada: la nueva también se baja
     if (curPl === q.id) openPlaylist(q.id);
   }]));
   sheet('Agregar a playlist', ops, it.t, it.th);
@@ -1333,6 +1355,8 @@ function movePl(u, d){
 function songMenu(i){
   const {it} = rows[i] || {}; if (!it) return;
   const ops = [['▶', 'Reproducir ahora', () => tap(i)], ['＋', 'Agregar a playlist', () => addToPl(it)]];
+  if (bajada(it)) ops.push(['✓', 'Descargada · quitar del iPhone', async () => { await dlQuitar([it]); toast('Quitada del iPhone'); }]);
+  else if (descargable(it)) ops.push(['⬇', DLPEND.has(dlId(it)) ? 'Descargando…' : 'Descargar (sin internet)', () => { if (!navigator.onLine) { toast('Sin internet: para descargar hace falta conexión'); return; } if (descargar([it])) toast('⬇ Descargando…'); }]);
   if (curPl) {
     ops.push(['✕', 'Quitar de esta playlist', () => { const m = pls(), p = m.find(x => x.id === curPl); p.songs = p.songs.filter(x => x.u !== it.u); savePls(m); const y = scrollY; openPlaylist(curPl); scrollTo(0, y); }]);
     if (i > 0) ops.push(['⬆', 'Subir', () => movePl(it.u, -1)]);
@@ -1602,7 +1626,7 @@ function showFavoritas(){
   push(); scrollTo(0, 0); here = {k: 'hist'}; qname = 'Favoritas';
   const l = favs();
   msg(l.length ? '' : 'Todavía no tienes favoritas.\nToca ♡ en el reproductor para guardar una canción aquí.');
-  render([{items: l}], backHead0('♥ Favoritas', l.length ? l.length + (l.length === 1 ? ' canción' : ' canciones') : '', l.length));
+  render([{items: l}], backHead0('♥ Favoritas', l.length ? l.length + (l.length === 1 ? ' canción' : ' canciones') : '', l.length, l.length ? dlBoton('favs', l) : ''));
 }
 function showGente(pred){
   push(); scrollTo(0, 0); here = null;
@@ -1620,6 +1644,7 @@ function libHtml(){
   const nPl = pls().length, nF = follows().length, nH = histList().length;
   return `<div class="topb"><button class="av" data-go="about">✝</button><div class="htitle" style="font-size:24px;margin-left:4px">Tu biblioteca</div><span style="flex:1"></span><button class="mn" style="font-size:28px;color:#fff" data-go="newpl">＋</button></div>`
     + `<div style="height:8px"></div>`
+    + `<button class="lrow" data-go="dls"><i style="background:linear-gradient(135deg,#1db954,#0b5d2a)">⬇</i><span><b>Descargadas</b><small>${DL.size ? DL.size + (DL.size === 1 ? ' canción' : ' canciones') + ' · ' + mb([...DL.values()].reduce((s, x) => s + (x.size || 0), 0)) + ' · sin internet' : 'Escúchalas sin internet'}</small></span></button>`
     + `<button class="lrow" data-go="propias"><i style="background:#3a2a10 center/cover;background-image:url('canciones/portada.jpg')"></i><span><b>Música E.R.</b><small>Playlist · canciones propias</small></span></button>`
     + `<button class="lrow" data-go="follow"><i style="background:linear-gradient(135deg,#450af5,#8e8ee5)">⭐</i><span><b>Canales que sigues</b><small>${nF} ${nF === 1 ? 'canal' : 'canales'}</small></span></button>`
     + `<button class="lrow" data-go="radios"><i style="background:linear-gradient(135deg,#2ec4b6,#0b3c5d)">📻</i><span><b>Emisoras en vivo</b><small>${RADIOS.length} emisoras cristianas</small></span></button>`
@@ -1666,6 +1691,7 @@ document.addEventListener('click', e => {
   if (a === 'r') { const l = radios(pred ? 'p' : null).slice(0, 15); here = null; qname = 'Emisoras'; play(l, +b); return; }
   if (a === 'radios') { showRadios(pred ? 'p' : ''); return; }
   if (a === 'propias') { openPropias(); return; }
+  if (a === 'dls') { showDescargadas(); return; }
   if (a === 'ep') { const l = propiasCache(); here = {k: 'propias'}; qname = 'Música E.R.'; play(l, +b); return; }
   if (a === 'pls') { setTab('lib'); goTab('lib'); return; }
   if (a === 'follow') { showFollowed(); return; }
@@ -1673,7 +1699,7 @@ document.addEventListener('click', e => {
   if (a === 'paste') { pasteLink(); return; }
   if (a === 'newpl') { newPl(); return; }
   if (a === 'about') {
-    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.14'); return; }
+    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.15'); return; }
     sheet('Hosanna Music · propietario', [['🔑', 'Activar un teléfono', activarPage], ['📱', 'Teléfonos con Hosanna Music', telefonosPage],
       ['🔐', 'Cambiar la clave del servidor', gate],
       ['🔄', 'Buscar otra vez el servidor', () => { SRV = ''; store.set('srv', ''); findServer(true).then(() => toast('Servidor encontrado')).catch(e => toast(e.message)); }],
@@ -1906,6 +1932,218 @@ async function telMenu(cod, draw){
   else if (CLAVE && await sha(CLAVE) !== DUENO_H) { CLAVE = ''; store.set('dueno', ''); }
   if (esDueno()) { sincronizar().then(republicar); }
 })();
+
+// ============================================================ DESCARGAS: escuchar SIN INTERNET (web 3.15)
+// La canción se baja completa (del servidor de la casa, o de aquí mismo si es de Música E.R.) y se guarda en el
+// iPhone (IndexedDB). Al tocarla suena desde el teléfono, sin internet. Solo canciones (hasta 15 min).
+// OJO iPhone: abrir desde el ícono de la pantalla de inicio (en Safari normal puede borrarlo si no se usa ~7 días)
+// y con la pantalla bloqueada no deja bajar: la fila se guarda y sigue sola al volver.
+const DL = new Map(), DLPEND = new Set();   // id → datos de la canción guardada / ids en la fila
+let dlDb = null;
+function dlOpen(){
+  if (dlDb) return dlDb;
+  dlDb = new Promise((ok, no) => {
+    const r = indexedDB.open('hosanna-descargas', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('audio'); r.result.createObjectStore('info'); };
+    r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+  });
+  return dlDb;
+}
+async function dlTx(stores, modo, f){
+  const db = await dlOpen();
+  return new Promise((ok, no) => {
+    const tx = db.transaction(stores, modo); let res;
+    const q = f(tx); if (q) q.onsuccess = () => { res = q.result; };
+    tx.oncomplete = () => ok(res); tx.onerror = tx.onabort = () => no(tx.error);
+  });
+}
+function dlId(it){ return esPropia(it) ? 'p:' + it.u.split('/').pop() : vid(it.u); }
+function descargable(it){ return !!it && !it.list && !!it.u && !esRadio(it) && (esPropia(it) || !(it.s > 900)); }
+function bajada(it){ return !!it && DL.has(dlId(it)); }
+function mb(n){ return n >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' GB' : Math.max(1, Math.round(n / 1e6)) + ' MB'; }
+let dlURL = '', xURLs = [];
+async function dlSrc(it, cruce){
+  const b = await dlTx(['audio'], 'readonly', tx => tx.objectStore('audio').get(dlId(it)));
+  if (!b) throw new Error('no está');
+  const u = URL.createObjectURL(b);
+  if (cruce) { xURLs.push(u); while (xURLs.length > 4) URL.revokeObjectURL(xURLs.shift()); }
+  else { if (dlURL) setTimeout(URL.revokeObjectURL, 4000, dlURL); dlURL = u; }
+  return u;
+}
+// carátula: se guarda para que se vea sin internet (la sirve sw.js)
+async function dlImg(th){
+  if (!th || !('caches' in window)) return;
+  try {
+    const c = await caches.open('hosanna-img');
+    for (const u of new Set([th, nitida(th), hq(th)])) {
+      try { if (u && !(await c.match(u))) await c.put(u, await fetch(u, {mode: 'no-cors'})); } catch (e) {}
+    }
+  } catch (e) {}
+}
+// la fila de descarga (se guarda: si se cierra la página o se bloquea la pantalla, sigue donde iba)
+let dlCola = [], dlActivas = new Map(), dlHechas = 0, dlFallas = 0, dlTotal = 0, dlT0 = 0, dlFinT = null;
+function dlGuardarCola(){ store.set('dlcola', JSON.stringify([...dlActivas.values()].concat(dlCola))); }
+function descargar(items){
+  let n = 0;
+  for (const it of items || []) {
+    if (!descargable(it)) continue;
+    const id = dlId(it); if (DL.has(id) || DLPEND.has(id)) continue;
+    DLPEND.add(id); dlCola.push(Object.assign(plSong(it), {n: it.n0 || 0})); n++;
+  }
+  if (n) {
+    if (!dlActivas.size && dlCola.length === n) { dlHechas = 0; dlFallas = 0; dlTotal = 0; dlT0 = Date.now(); }   // fila nueva: contar desde cero
+    dlTotal += n; dlGuardarCola(); marcarDl(); dlBar(); dlSeguir();
+    try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+  }
+  return n;
+}
+function dlSeguir(){
+  while (dlActivas.size < 2 && dlCola.length && navigator.onLine) {
+    const it = dlCola.shift(), id = dlId(it);
+    dlActivas.set(id, it); despierto(true);
+    dlUna(it).then(ok => {
+      if (ok) dlHechas++;
+      else if ((it.n || 0) < 2) { it.n = (it.n || 0) + 1; dlCola.push(it); dlActivas.delete(id); return; }   // se vuelve a intentar al final
+      else dlFallas++;
+      DLPEND.delete(id);
+    }).finally(() => { dlActivas.delete(id); dlGuardarCola(); marcarDl(); dlBar(); dlSeguir(); });
+  }
+  if (!dlActivas.size && !dlCola.length) {
+    despierto(false);
+    if (dlTotal) { const h = dlHechas, f = dlFallas; dlTotal = 0; dlT0 = 0; dlBar(); if (h || f) toast(f ? '✓ ' + h + ' descargadas · ' + f + ' no se pudieron' : '✓ Listo: ' + h + (h === 1 ? ' canción descargada' : ' canciones descargadas')); }
+  }
+  dlBar();
+}
+async function dlUna(it){
+  const id = dlId(it);
+  try {
+    const url = esPropia(it) ? it.u : (await findServer(false)) + '/audio?u=' + encodeURIComponent(it.u) + '&k=' + encodeURIComponent(KEY);
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 300000);
+    const r = await fetch(url, {signal: ctl.signal, cache: 'no-store'});
+    if (!r.ok) { clearTimeout(t); if (r.status >= 500) SRV = ''; return false; }
+    const b = await r.blob(); clearTimeout(t);
+    const largo = +(r.headers.get('content-length') || 0);
+    if (b.size < 60000 || (largo && b.size < largo)) return false;   // llegó incompleta
+    const tipo = (r.headers.get('content-type') || (esPropia(it) ? 'audio/mpeg' : 'audio/mp4')).split(';')[0];
+    const info = Object.assign(plSong(it), {id, size: b.size, cuando: Date.now(), tipo});
+    await dlTx(['audio', 'info'], 'readwrite', tx => { tx.objectStore('audio').put(new Blob([b], {type: tipo}), id); tx.objectStore('info').put(info, id); });
+    DL.set(id, info);
+    dlImg(it.th);
+    return true;
+  } catch (e) { return false; }
+}
+async function dlQuitar(items){
+  const ids = (items || []).map(dlId).filter(id => DL.has(id));
+  if (!ids.length) return 0;
+  await dlTx(['audio', 'info'], 'readwrite', tx => { ids.forEach(id => { tx.objectStore('audio').delete(id); tx.objectStore('info').delete(id); }); });
+  ids.forEach(id => DL.delete(id)); marcarDl();
+  return ids.length;
+}
+function dlCancelar(){ dlCola.forEach(it => DLPEND.delete(dlId(it))); dlCola = []; dlGuardarCola(); marcarDl(); dlSeguir(); toast('Descarga detenida'); }
+// la pantalla no se apaga sola mientras descarga
+let wl = null;
+async function despierto(on){
+  try {
+    if (on && !wl && navigator.wakeLock && document.visibilityState === 'visible') { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); }
+    else if (!on && wl) { wl.release(); wl = null; }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (dlActivas.size || dlCola.length) { despierto(true); dlSeguir(); } marcarDl(); } });
+window.addEventListener('online', () => { marcarDl(); dlSeguir(); });
+window.addEventListener('offline', () => { marcarDl(); dlBar(); });
+// barrita de avance arriba
+function dlBar(){
+  let b = $('dlbar');
+  if (!b) { b = document.createElement('div'); b.id = 'dlbar'; b.onclick = () => sheet('Descargas', [['⬇', 'Ver mis descargadas', () => { closeFull(); showDescargadas(); }], ['✕', 'Detener la descarga', dlCancelar]], 'Mantén la pantalla prendida mientras baja. Si se bloquea, sigue sola al volver.'); document.body.appendChild(b); }
+  const falta = dlCola.length + dlActivas.size;
+  if (!falta) { b.style.display = 'none'; return; }
+  const hechas = Math.max(0, dlTotal - falta);
+  let t = '⬇ Descargando ' + Math.min(dlTotal, hechas + 1) + ' de ' + dlTotal;
+  if (!navigator.onLine) t = '⏸ Sin internet · faltan ' + falta + ' por bajar';
+  else if (dlHechas >= 3 && dlT0) { const min = Math.ceil((Date.now() - dlT0) / dlHechas * falta / 60000); t += ' · faltan unos ' + min + ' min'; }
+  b.textContent = t; b.style.display = 'block';
+}
+// ✓ en cada canción (sin volver a dibujar la página)
+function dlMarca(it){
+  if (!descargable(it)) return '';
+  const id = dlId(it);
+  return `<span class="dlm" data-d="${esc(id)}">${DL.has(id) ? '<b class="dlok">✓</b> ' : DLPEND.has(id) ? '<b class="dlpe">↓</b> ' : ''}</span>`;
+}
+function marcarDl(){
+  const sin = !navigator.onLine;
+  document.querySelectorAll('.dlm').forEach(el => { const id = el.dataset.d; el.innerHTML = DL.has(id) ? '<b class="dlok">✓</b> ' : DLPEND.has(id) ? '<b class="dlpe">↓</b> ' : ''; });
+  document.querySelectorAll('#view .row').forEach(el => { const r = rows[+el.dataset.i]; if (!r) return; const it = r.it; el.classList.toggle('sinred', sin && !it.list && !esRadio(it) && !bajada(it)); });
+  document.querySelectorAll('.dlbtn').forEach(el => { const l = dlListas[el.dataset.l] || []; el.innerHTML = dlTexto(l); });
+}
+// botón «Descargar» de una lista, playlist o Favoritas
+const dlListas = {};
+function dlTexto(l){
+  const s = (l || []).filter(descargable), n = s.filter(bajada).length, p = s.filter(x => DLPEND.has(dlId(x))).length;
+  if (!s.length) return '⬇ Descargar';
+  if (n === s.length) return '✓ Descargada';
+  if (p) return '↓ ' + n + ' de ' + s.length;
+  return n ? '⬇ Descargar (' + n + '/' + s.length + ')' : '⬇ Descargar';
+}
+function dlBoton(clave, l){ dlListas[clave] = l; return `<button class="btn dlbtn" data-l="${esc(clave)}" onclick="dlLista(this.dataset.l)">${dlTexto(l)}</button>`; }
+function dlLista(clave){
+  const l = (dlListas[clave] || []).filter(descargable), n = l.filter(bajada).length;
+  const pl = clave.startsWith('pl:') ? clave.slice(3) : null;
+  const auto = () => { if (pl) { const m = pls(), p = m.find(x => x.id === pl); if (p) { p.dl = true; savePls(m); } } if (clave === 'favs') store.set('favsdl', '1'); };
+  const sinAuto = () => { if (pl) { const m = pls(), p = m.find(x => x.id === pl); if (p) { delete p.dl; savePls(m); } } if (clave === 'favs') store.set('favsdl', ''); };
+  if (!l.length) { toast('Aquí no hay canciones para descargar (los mix largos y prédicas de más de 15 min no se descargan)'); return; }
+  if (n < l.length) {
+    if (!navigator.onLine) { toast('Sin internet: para descargar hace falta conexión'); return; }
+    auto(); const k = descargar(l);
+    toast(k ? 'Descargando ' + k + (k === 1 ? ' canción' : ' canciones') + ' · deja la pantalla prendida' : 'Ya se están descargando');
+    return;
+  }
+  sheet('Ya está descargada', [['🗑', 'Quitar las descargas de aquí', async () => { if (!confirm('¿Quitar del iPhone las ' + n + ' canciones descargadas de aquí? (siguen en la lista, solo que necesitarán internet)')) return; sinAuto(); const k = await dlQuitar(l); toast(k + ' quitadas del iPhone'); }]],
+    n + (n === 1 ? ' canción suena' : ' canciones suenan') + ' sin internet' + (pl || clave === 'favs' ? ' · las nuevas que agregues se bajan solas' : ''));
+}
+// lo que se agrega a una playlist descargada (o a Favoritas descargadas) se baja solo
+function dlAutos(){
+  if (!navigator.onLine) return;
+  const l = []; pls().forEach(p => { if (p.dl) l.push(...p.songs); });
+  if (store.get('favsdl', '') === '1') l.push(...favs());
+  descargar(l);
+}
+// Biblioteca → Descargadas
+function showDescargadas(){
+  push(); scrollTo(0, 0); here = {k: 'hist'}; qname = 'Descargadas';
+  const l = [...DL.values()].sort((a, b) => b.cuando - a.cuando), tam = l.reduce((s, x) => s + (x.size || 0), 0);
+  msg(l.length ? '' : 'Todavía no has descargado canciones.\nEn el reproductor toca «Descargar», o en una playlist el botón «⬇ Descargar».\nLas descargadas suenan sin internet.');
+  render([{items: l}], backHead0('⬇ Descargadas', l.length ? l.length + (l.length === 1 ? ' canción · ' : ' canciones · ') + mb(tam) + ' · suenan sin internet' : '', l.length,
+    l.length ? `<button class="btn" onclick="dlMenu()">Opciones</button>` : ''));
+}
+async function dlMenu(){
+  let esp = '';
+  try { const e = await navigator.storage.estimate(); if (e.quota) esp = 'Usado ' + mb(e.usage) + ' de ' + mb(e.quota) + ' que deja el iPhone'; } catch (e) {}
+  sheet('Descargadas', [['🗑', 'Borrar todas las descargas', async () => {
+    if (!confirm('¿Borrar del iPhone TODAS las canciones descargadas? Tus playlists no se borran.')) return;
+    const n = await dlQuitar([...DL.values()]); const m = pls(); m.forEach(p => delete p.dl); savePls(m); store.set('favsdl', '');
+    toast(n + ' borradas'); pop(); showDescargadas();
+  }]], esp || 'Suenan sin internet');
+}
+// tocar una que no está descargada sin internet: se salta a la siguiente que sí
+function sinRedSalto(i){
+  if (navigator.onLine) return -1;
+  const it = queue[i]; if (!it || esRadio(it) || bajada(it)) return -1;
+  for (let k = i + 1; k < queue.length; k++) if (bajada(queue[k])) return k;
+  for (let k = 0; k < i; k++) if (bajada(queue[k])) return k;
+  return -2;
+}
+// al abrir: cargar lo guardado, seguir la fila pendiente y bajar lo nuevo de las playlists descargadas
+(async () => {
+  try {
+    const l = await dlTx(['info'], 'readonly', tx => tx.objectStore('info').getAll());
+    (l || []).forEach(x => DL.set(x.id, x));
+  } catch (e) {}
+  marcarDl(); if (tab === 'lib' && stack.length === 0) goTab('lib');
+  try { const p = JSON.parse(store.get('dlcola', '[]')); if (p.length) descargar(p); } catch (e) {}
+  dlAutos();
+  if (!navigator.onLine && DL.size && tab === 'home' && stack.length === 0) { setTab('lib'); goTab('lib'); showDescargadas(); toast('Sin internet: aquí están tus canciones descargadas'); }
+})();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 mirarBloqueo();
 if (!KEY) gate(); else { registrar(); revisar(); }
