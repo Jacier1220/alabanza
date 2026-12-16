@@ -2,7 +2,7 @@
 // - La página y sus archivos: se piden a internet y, si no hay, salen de lo guardado.
 // - Carátulas de las canciones descargadas: se guardan al descargar (caché «hosanna-img») y salen de ahí.
 // - El audio NO pasa por aquí: las descargadas suenan desde la memoria del iPhone (IndexedDB) y las demás del servidor.
-const V = 'hosanna-pag-3.16';
+const V = 'hosanna-pag-3.17';
 const BASE = ['./', 'index.html', 'manifest.json', 'icono.png', 'firma.ttf', 'versiculos.txt', 'emisoras.json'];
 
 self.addEventListener('install', e => {
