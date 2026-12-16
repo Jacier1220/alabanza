@@ -699,6 +699,7 @@ function play(list, i){ queue = list.slice(); played = new Set(); upcomingFor = 
 async function start(i, delCruce){
   if (i < 0 || i >= queue.length) return;
   if (!delCruce) cruceCancel();
+  pendiente = null;
   const salto = sinRedSalto(i);   // sin internet: solo suenan las descargadas
   if (salto === -2) { toast('Sin internet: esta canción no está descargada'); return; }
   if (salto >= 0) i = salto;
@@ -724,6 +725,47 @@ async function start(i, delCruce){
   });
   fullUpdate();
   addHistory(it);
+  guardarSesion();
+}
+
+// ------------------------------------------------------------ al cerrar y volver a abrir: el reproductor sigue donde iba (web 3.16)
+// El iPhone no deja que la música siga cuando se cierra la página del todo; lo que sí se puede: guardar la fila,
+// la canción y el segundo, y al abrir dejar el reproductor ahí mismo, en pausa. Al tocar ▶ sigue desde ese segundo.
+let pendiente = null, sesT = 0;
+function guardarSesion(){
+  if (!queue.length || qi < 0 || !queue[qi]) return;
+  sesT = Date.now();
+  const t = pendiente ? pendiente.t : (esRadio(queue[qi]) ? 0 : au.currentTime || 0);
+  try { localStorage.setItem('sesion', JSON.stringify({queue: queue.slice(0, 1000).map(x => Object.assign(plSong(x), x.k ? {k: x.k} : {})), qi: Math.min(qi, 999), t, qname, shuffle, repeat})); } catch (e) {}
+}
+au.addEventListener('timeupdate', () => { if (Date.now() - sesT > 5000) guardarSesion(); });
+au.addEventListener('pause', guardarSesion);
+window.addEventListener('pagehide', guardarSesion);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') guardarSesion(); });
+function reanudar(){
+  if (!pendiente) { au.play().catch(()=>{}); return; }
+  const t = pendiente.t;
+  if (t > 1) au.addEventListener('loadedmetadata', () => { if (au.currentTime < 1) au.currentTime = t; }, {once: true});
+  start(qi);
+}
+function restaurarSesion(){
+  let s = null; try { s = JSON.parse(store.get('sesion', 'null')); } catch (e) {}
+  if (!s || !Array.isArray(s.queue) || !s.queue.length || !(s.qi >= 0) || s.qi >= s.queue.length) return;
+  queue = s.queue; qi = s.qi; qname = s.qname || ''; shuffle = !!s.shuffle; repeat = s.repeat || 0; played = new Set([qi]);
+  const it = queue[qi];
+  pendiente = {t: esRadio(it) ? 0 : (s.t || 0)};
+  $('mini').style.display = 'block';
+  $('nt').textContent = it.t; $('nc').textContent = it.c || '';
+  $('cov').style.backgroundImage = bgi(it.th);
+  if ('mediaSession' in navigator) try { navigator.mediaSession.metadata = new MediaMetadata({title: it.t, artist: it.c || '', album: qname || 'Hosanna Music', artwork: [{src: it.th, sizes: '480x360', type: 'image/jpeg'}]}); } catch (e) {}
+  fullUpdate();
+  const d = it.s || 0, t = pendiente.t;
+  if (d && t && !esRadio(it)) {
+    const p = Math.min(1, t / d);
+    $('fprog').value = Math.round(1000 * p); $('fprog').style.setProperty('--p', (p * 100) + '%');
+    $('mline').firstElementChild.style.width = (p * 100) + '%';
+    $('fcur').textContent = time(t) || '0:00'; $('fdur').textContent = time(d);
+  }
 }
 
 // ------------------------------------------------------------ historial (se guarda en este iPhone, últimas 200)
@@ -1137,7 +1179,7 @@ $('fc').onclick = goChannel;
 let ty = null;   // deslizar hacia abajo para bajarlo
 $('full').addEventListener('touchstart', e => { ty = $('full').scrollTop <= 0 ? e.touches[0].clientY : null; }, {passive: true});
 $('full').addEventListener('touchend', e => { if (ty !== null && e.changedTouches[0].clientY - ty > 110) closeFull(); ty = null; });
-$('fplay').onclick = () => au.paused ? au.play() : userPause();
+$('fplay').onclick = () => au.paused ? reanudar() : userPause();
 $('fnext').onclick = () => next(); $('fprev').onclick = () => prev();
 $('fshuf').onclick = () => { shuffle = !shuffle; played = new Set([qi]); upcomingFor = -1; preNext(); fullUpdate(); };
 $('frep').onclick = () => { repeat = (repeat + 1) % 3; fullUpdate(); };
@@ -1229,10 +1271,10 @@ au.addEventListener('timeupdate', () => {
   const it = queue[qi];
   if (it && isFinite(au.duration) && au.duration > d + 5 && au.currentTime >= d - 0.4 && endGuard !== it.u + qi) { endGuard = it.u + qi; ended(); }
 });
-$('bplay').onclick = () => au.paused ? au.play() : userPause();
+$('bplay').onclick = () => au.paused ? reanudar() : userPause();
 $('bnext').onclick = next;
 if ('mediaSession' in navigator) {
-  navigator.mediaSession.setActionHandler('play', () => au.play());
+  navigator.mediaSession.setActionHandler('play', () => reanudar());
   navigator.mediaSession.setActionHandler('pause', () => userPause());
   navigator.mediaSession.setActionHandler('nexttrack', next);
   navigator.mediaSession.setActionHandler('previoustrack', prev);
@@ -1699,7 +1741,7 @@ document.addEventListener('click', e => {
   if (a === 'paste') { pasteLink(); return; }
   if (a === 'newpl') { newPl(); return; }
   if (a === 'about') {
-    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.15'); return; }
+    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.16'); return; }
     sheet('Hosanna Music · propietario', [['🔑', 'Activar un teléfono', activarPage], ['📱', 'Teléfonos con Hosanna Music', telefonosPage],
       ['🔐', 'Cambiar la clave del servidor', gate],
       ['🔄', 'Buscar otra vez el servidor', () => { SRV = ''; store.set('srv', ''); findServer(true).then(() => toast('Servidor encontrado')).catch(e => toast(e.message)); }],
@@ -2148,6 +2190,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 mirarBloqueo();
 if (!KEY) gate(); else { registrar(); revisar(); }
 goTab('home');
+restaurarSesion();
 // las canciones de Edgardo Ruiz: se traen al abrir; si cambiaron y está en Inicio, se vuelve a dibujar
 { const antes = store.get('propias', '[]'); propias().then(l => { if (JSON.stringify(l) !== antes && tab === 'home' && stack.length === 0) { const y = scrollY; goTab('home'); scrollTo(0, y); } }); }
 </script>
