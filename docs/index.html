@@ -272,7 +272,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
 #fcov{width:min(calc(100vw - 40px),calc(100svh - 470px),420px)!important;height:auto!important;aspect-ratio:1;margin:10px auto 16px!important}
 .fbtns .pb{font-size:30px!important;width:56px;height:56px}
 .fbtns .fbig{font-size:34px!important}
-#finst{min-height:0!important;padding:4px 0 0!important}
 #fisvg svg{width:120px!important;height:62px!important}
 #finom{font-size:16px!important}#ficon{font-size:13px!important}
 #full{padding-bottom:0!important}
@@ -302,8 +301,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
 #fshuf:not(.on),#frep:not(.on){color:#ffffffd9}
 #fshuf.on,#frep.on{color:#4fa3ff}
 .fbig{width:88px!important;height:88px!important;border-radius:44px!important;background:#fff!important;color:#000!important}
-#finst{display:flex;flex-direction:column;align-items:center;min-height:150px;padding:6px 0 0;transition:opacity .7s}
-#finst.fuera{opacity:0}
 #fisvg svg{width:150px;height:84px;display:block}
 #finom{font-size:18px;font-weight:800;margin-top:4px}
 #ficon{color:#ffffff88;font-size:14px;margin-top:3px}
@@ -353,7 +350,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
     <button class="pb fbig" id="fplay"></button>
     <button class="pb" id="fnext"></button><button class="pb" id="frep"></button>
   </div>
-  <div id="finst"><div id="fisvg"></div><b id="finom"></b><small id="ficon"></small></div>
   <div class="fbot2">
     <button id="fdl"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg><span>Descargar</span></button>
     <button id="faddpl"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h12M3 11h12M3 16h8M18 13v7M14.5 16.5h7"/></svg><span>Añadir a lista</span></button>
@@ -773,11 +769,10 @@ function fullUpdate(){
   $('fgo').textContent = ir ? '💿 ' + ir : '';
   $('ffav').classList.toggle('on', isFav(it.u));
   $('ffav').style.visibility = esRadio(it) ? 'hidden' : '';
-  instrumentos(it);
 }
 
 
-// ------------------------------------------------------------ ♡ favoritas, temporizador, descargar e instrumentos (como el teléfono)
+// ------------------------------------------------------------ ♡ favoritas, temporizador, descargar (como el teléfono)
 function favs(){ try { return JSON.parse(store.get('favs', '[]')); } catch(e) { return []; } }
 function isFav(u){ return favs().some(f => f.u === u); }
 function toggleFav(){
@@ -806,50 +801,6 @@ $('fdl').onclick = () => {
   if (esPropia(it)) { const a = document.createElement('a'); a.href = it.u; a.download = (it.t || 'cancion') + '.mp3'; document.body.appendChild(a); a.click(); a.remove(); return; }
   findServer().then(base => { window.open(base + '/audio?u=' + encodeURIComponent(it.u) + '&k=' + encodeURIComponent(KEY), '_blank'); toast('Se abrió la canción: toca Compartir → Guardar en Archivos'); }).catch(e => toast(e.message));
 };
-
-// instrumentos dibujados con línea blanca, uno a la vez (6 s, con fundido)
-const LI = 'fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
-const INST = {
-  'Batería': '<ellipse cx="30" cy="16" rx="13" ry="3"/><ellipse cx="92" cy="16" rx="13" ry="3"/><path d="M30 16v48M92 16v48M38 4l-8 12M84 4l8 12"/><rect x="40" y="22" width="16" height="9" rx="2"/><rect x="62" y="22" width="16" height="9" rx="2"/><circle cx="60" cy="48" r="15"/><circle cx="60" cy="48" r="11"/><rect x="26" y="36" width="18" height="12" rx="2"/><rect x="76" y="38" width="20" height="18" rx="2"/>',
-  'Piano': '<rect x="14" y="14" width="92" height="44" rx="3"/><path d="M14 30h92M27 30v28M40 30v28M53 30v28M66 30v28M79 30v28M92 30v28"/><path d="M23 30v14M35 30v14M49 30v14M62 30v14M75 30v14M88 30v14M101 30v14" stroke-width="5"/>',
-  'Guitarra': '<path d="M50 54c-10 10-30 6-30-6 0-8 8-10 10-14 3-6-2-10 4-14 6-4 12 0 14 4 3 4 8 3 12 4 8 2 10 16 0 22z"/><circle cx="40" cy="40" r="5"/><path d="M45 35l52-28M94 4l8 6M38 52l12-6"/>',
-  'Eléctrica': '<path d="M26 58c-8-4-8-14 0-18 4-2 2-8 8-10 6-2 8 4 14 2l8-4c4 4-2 10 2 14 6 6-2 16-10 12-6 6-14 8-22 4z"/><path d="M48 38l50-30M95 5l8 6M32 48h12M34 52h10"/>',
-  'Bajo': '<path d="M24 60c-8-4-6-14 0-18 4-3 2-9 8-11 6-2 9 4 14 2l6-3c4 4-2 10 2 13 5 6-3 15-10 12-6 6-12 8-20 5z"/><path d="M46 38l58-34M101 1l6 6M30 50h12"/>',
-  'Violín': '<path d="M44 12c-8 0-10 8-6 14-6 4-8 10-4 16-6 6-4 18 10 18s16-12 10-18c4-6 2-12-4-16 4-6 2-14-6-14z"/><path d="M44 2v58M40 30h8M78 8L20 62"/>',
-  'Trompeta': '<path d="M14 34h56l26-14v36L70 42H14z"/><path d="M30 34v-8h4v8M42 34v-8h4v8M54 34v-8h4v8M22 42c0 8 30 8 30 0"/>',
-  'Saxofón': '<path d="M70 6c-6 0-8 4-8 8v30c0 10-6 16-16 16s-16-6-16-14c0-6 4-8 8-8h6"/><path d="M62 10l14-6M54 22h8M54 30h8M54 38h8"/><circle cx="58" cy="24" r="1.5"/>',
-  'Pandero': '<circle cx="60" cy="36" r="24"/><circle cx="60" cy="36" r="19"/><circle cx="60" cy="12" r="3"/><circle cx="84" cy="36" r="3"/><circle cx="60" cy="60" r="3"/><circle cx="36" cy="36" r="3"/>',
-  'Acordeón': '<rect x="14" y="16" width="20" height="40" rx="3"/><rect x="86" y="16" width="20" height="40" rx="3"/><path d="M34 18l8 36 8-36 8 36 8-36 8 36 8-36"/><circle cx="24" cy="26" r="1.6"/><circle cx="24" cy="36" r="1.6"/><circle cx="24" cy="46" r="1.6"/><path d="M90 24h12M90 32h12M90 40h12M90 48h12"/>'
-};
-const BANDAS = [['Batería', 'Piano', 'Guitarra', 'Eléctrica'], ['Piano', 'Violín', 'Guitarra', 'Bajo'], ['Guitarra', 'Batería', 'Bajo', 'Piano'],
-  ['Eléctrica', 'Batería', 'Bajo', 'Piano'], ['Violín', 'Piano', 'Guitarra', 'Bajo']];
-function banda(it){
-  const t = n0((it.t || '') + ' ' + (it.c || ''));
-  if (/vallenat|acordeon/.test(t)) return ['Acordeón', 'Guitarra', 'Bajo', 'Pandero'];
-  if (/coro|jubilo|alegre|fiesta|danza/.test(t)) return ['Pandero', 'Batería', 'Trompeta', 'Bajo'];
-  if (/salsa|merengue/.test(t)) return ['Trompeta', 'Saxofón', 'Piano', 'Bajo'];
-  if (/himno|piano|instrumental|orar|oracion/.test(t)) return ['Piano', 'Violín', 'Guitarra', 'Bajo'];
-  let h = 0; for (const c of it.u || '') h = (h * 31 + c.charCodeAt(0)) | 0;
-  return BANDAS[Math.abs(h) % BANDAS.length];
-}
-let instU = '', instK = 0, instT = null;
-function pintarInst(b, k){
-  const n = b[k % b.length], otros = b.filter(x => x !== n).slice(0, 3).map(x => x.toLowerCase());
-  $('fisvg').innerHTML = `<svg viewBox="0 0 120 66" ${LI}>${INST[n]}</svg>`;
-  $('finom').textContent = n; $('ficon').textContent = 'con ' + otros.join(' · ');
-}
-function instrumentos(it){
-  if (esRadio(it)) { $('finst').style.visibility = 'hidden'; return; }
-  $('finst').style.visibility = '';
-  if (instU === it.u) return;
-  instU = it.u; instK = 0; pintarInst(banda(it), 0);
-}
-setInterval(() => {
-  const it = queue[qi];
-  if (!it || esRadio(it) || au.paused || !$('full').classList.contains('open')) return;
-  $('finst').classList.add('fuera');
-  setTimeout(() => { instK++; pintarInst(banda(it), instK); $('finst').classList.remove('fuera'); }, 700);
-}, 6000);
 
 // ============================================================ carátulas como Hosanna en el teléfono (web 3.11)
 // 1) si es de un álbum (YouTube Music): esa, grande.  2) si viene de un video: se busca la MISMA canción en
@@ -1703,7 +1654,7 @@ document.addEventListener('click', e => {
   if (a === 'paste') { pasteLink(); return; }
   if (a === 'newpl') { newPl(); return; }
   if (a === 'about') {
-    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.12'); return; }
+    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.13'); return; }
     sheet('Hosanna Music · propietario', [['🔑', 'Activar un teléfono', activarPage], ['📱', 'Teléfonos con Hosanna Music', telefonosPage],
       ['🔐', 'Cambiar la clave del servidor', gate],
       ['🔄', 'Buscar otra vez el servidor', () => { SRV = ''; store.set('srv', ''); findServer(true).then(() => toast('Servidor encontrado')).catch(e => toast(e.message)); }],
