@@ -974,10 +974,15 @@ function cruceCtx(){
   } catch (e) { actx = null; }
   return actx;
 }
-// el sonido de la página solo se puede encender con un toque de la persona
+// el sonido de la página solo se puede encender con un toque de la persona. Se enciende un momento (para que el
+// iPhone lo deje usar después) y se vuelve a apagar: si queda prendido todo el tiempo, una notificación lo
+// «interrumpe» y la música se queda parada. Solo se prende de verdad durante los segundos del cruce.
+let xOk = false, xNo = '';
+function cruceDormir(){ if (actx && !cruzando && actx.state === 'running') actx.suspend().catch(()=>{}); }
 ['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => {
-  if (!cruceSeg) return;
-  const c = cruceCtx(); if (c && c.state !== 'running') c.resume().catch(()=>{});
+  if (!cruceSeg || xOk) return;
+  const c = cruceCtx(); if (!c) return;
+  c.resume().then(() => { xOk = true; setTimeout(cruceDormir, 400); }).catch(()=>{});
 }, {passive: true}));
 function cruzable(it){ return !!it && !esRadio(it) && (esPropia(it) || (it.s > 0 && it.s <= 900)); }
 async function srcCruce(it){
@@ -991,6 +996,7 @@ function cruceCancel(){
   au.muted = false;
   try { ga.gain.cancelScheduledValues(0); gb.gain.cancelScheduledValues(0); ga.gain.value = 0; gb.gain.value = 0; } catch (e) {}
   if (xa) xa.pause(); if (xb) xb.pause();
+  cruceDormir();
 }
 function curva(desde, hasta, n){
   const v = new Float32Array(n);
@@ -1038,7 +1044,7 @@ async function entregar(){
   gb.gain.cancelScheduledValues(0);
   gb.gain.setValueAtTime(1, actx.currentTime);
   gb.gain.linearRampToValueAtTime(0, actx.currentTime + 0.15);
-  setTimeout(() => { xb.pause(); cruzando = false; }, 200);
+  setTimeout(() => { xb.pause(); cruzando = false; cruceDormir(); }, 200);
 }
 au.addEventListener('timeupdate', async () => {
   if (cruzando || !cruceSeg || repeat === 2 || finCancion || au.paused) return;
@@ -1048,18 +1054,25 @@ au.addEventListener('timeupdate', async () => {
   if (upcomingFor !== qi) { upcoming = pickNext(); upcomingFor = qi; }
   const n = upcoming, nx = queue[n];
   if (n < 0 || !cruzable(nx)) return;
-  if (!cruceCtx() || actx.state !== 'running' || document.visibilityState !== 'visible') return;
+  if (!xOk || !cruceCtx() || document.visibilityState !== 'visible') return;
   const clave = it.u + '|' + qi + '|' + nx.u;
+  if (xNo === clave) return;   // esta vez el iPhone no dejó prender el cruce: pasa normal
   if (xPrep !== clave) {   // unos segundos antes se dejan listas las dos copias
     xPrep = clave;
     try { xa.src = await srcCruce(it); xb.src = await srcCruce(nx); xa.load(); xb.load(); } catch (e) { xPrep = ''; }
     return;
   }
-  if (left <= cruceSeg + 0.3 && xa.readyState >= 2 && xb.readyState >= 2) cruzar(n);
+  if (left <= cruceSeg + 0.3 && xa.readyState >= 2 && xb.readyState >= 2) {
+    // el motor de sonido se prende solo ahora; si el iPhone no lo deja, pasa normal (sin cruce)
+    try { if (actx.state !== 'running') await actx.resume(); } catch (e) {}
+    if (actx.state !== 'running') { xNo = clave; return; }
+    if (cruzando || au.paused) return;
+    cruzar(n);
+  }
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') cruceCancel(); });
 function cruceMenu(){
-  const pon = s => { cruceSeg = s; store.set('cruce', String(s)); if (s) { const c = cruceCtx(); if (c) c.resume().catch(()=>{}); } toast(s ? 'Cruce de ' + s + ' segundos' : 'Cruce apagado'); };
+  const pon = s => { cruceSeg = s; store.set('cruce', String(s)); if (s) { const c = cruceCtx(); if (c) c.resume().then(() => { xOk = true; setTimeout(cruceDormir, 400); }).catch(()=>{}); } toast(s ? 'Cruce de ' + s + ' segundos' : 'Cruce apagado'); };
   sheet('Cruce entre canciones', [['✕', 'Apagado', () => pon(0)], ['🔀', '3 segundos', () => pon(3)], ['🔀', '6 segundos', () => pon(6)],
     ['🔀', '10 segundos', () => pon(10)], ['🔀', '12 segundos', () => pon(12)]], 'La que termina baja poco a poco y la nueva entra suave. Con la pantalla bloqueada pasa normal.');
 }
@@ -1166,6 +1179,14 @@ function volverSola(){
   if (!quiero || au.ended) return;
   reintentos.forEach(clearTimeout);
   reintentos = [800, 2500, 6000, 15000].map(ms => setTimeout(() => { if (quiero && au.paused && !au.ended) au.play().catch(()=>{}); }, ms));
+}
+// iPhone (Safari 17+): decirle que esta página es de MÚSICA (como Spotify), no sonidos sueltos; y cuando termina
+// una interrupción (notificación, Siri, llamada) el iPhone avisa → seguir sola desde ahí.
+if (navigator.audioSession) {
+  try { navigator.audioSession.type = 'playback'; } catch (e) {}
+  try { navigator.audioSession.addEventListener('statechange', () => {
+    if (navigator.audioSession.state !== 'interrupted' && quiero && au.paused && !au.ended) { au.play().catch(()=>{}); volverSola(); }
+  }); } catch (e) {}
 }
 ['visibilitychange', 'focus', 'pageshow'].forEach(ev => (ev === 'visibilitychange' ? document : window).addEventListener(ev, () => {
   if (document.visibilityState === 'visible' && quiero && au.paused && !au.ended) au.play().catch(()=>{});
@@ -1652,7 +1673,7 @@ document.addEventListener('click', e => {
   if (a === 'paste') { pasteLink(); return; }
   if (a === 'newpl') { newPl(); return; }
   if (a === 'about') {
-    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.13'); return; }
+    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.14'); return; }
     sheet('Hosanna Music · propietario', [['🔑', 'Activar un teléfono', activarPage], ['📱', 'Teléfonos con Hosanna Music', telefonosPage],
       ['🔐', 'Cambiar la clave del servidor', gate],
       ['🔄', 'Buscar otra vez el servidor', () => { SRV = ''; store.set('srv', ''); findServer(true).then(() => toast('Servidor encontrado')).catch(e => toast(e.message)); }],
