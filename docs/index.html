@@ -170,6 +170,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
 #sheet .op{display:flex;align-items:center;gap:16px;width:100%;text-align:left;border:0;background:transparent;color:var(--cream);font-size:16px;padding:14px 20px}
 #sheet .op i{flex:none;width:26px;text-align:center;font-style:normal;font-size:19px}
 #sheet .op:active{background:#ffffff14}
+.pnl{padding:4px 20px 10px}.pnl .lb{font-weight:700;font-size:16px;margin:12px 0 10px}.pnl .vv{color:var(--gold);font-weight:700;margin-top:10px}
+.pnl .rg{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:13px}
+.pnl input[type=range]{flex:1;width:100%;height:6px;background:linear-gradient(var(--gold),var(--gold)) 0/var(--p,0%) 100% no-repeat,#ffffff40}
+.pnl input[type=range]::-webkit-slider-thumb{width:26px;height:26px;border-radius:13px}
+.pnl .btn{margin-top:12px}.pnl .hint{color:var(--dim);font-size:13px;margin-top:14px;line-height:1.4}
+.pnl .fila{display:flex;gap:10px;margin-top:16px}.pnl .fila .btn{flex:1}.pnl .pri{background:var(--green);color:#000;border-color:var(--green)}
 .qh{padding:0 20px 8px}
 .qh h3{margin:0;font-size:21px}
 .qh small{color:var(--dim);font-size:14px}
@@ -725,6 +731,7 @@ async function start(i, delCruce){
     else if (bajada(it)) au.src = await dlSrc(it);   // descargada: desde la memoria del iPhone, sin internet
     else if (esPropia(it)) au.src = it.u;   // canción propia: el MP3 directo
     else au.src = srcFor(await findServer(false), it);
+    irAlInicio(it);
     await au.play();
   } catch (e) { /* iOS a veces pide tocar ▶ la primera vez */ }
   if ('mediaSession' in navigator) {
@@ -757,7 +764,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function reanudar(){
   if (!pendiente) { au.play().catch(()=>{}); return; }
   const t = pendiente.t;
-  if (t > 1) au.addEventListener('loadedmetadata', () => { if (au.currentTime < 1) au.currentTime = t; }, {once: true});
+  if (t > 1) au.addEventListener('loadedmetadata', () => { if (Math.abs(au.currentTime - t) > 1.5) au.currentTime = t; }, {once: true});
   start(qi);
 }
 function restaurarSesion(){
@@ -1089,7 +1096,7 @@ async function cruzar(n){
     xa.currentTime = au.currentTime;
     ga.gain.cancelScheduledValues(0); ga.gain.value = 1; au.muted = true;
     // 2) entra la nueva desde abajo
-    xb.currentTime = 0;
+    xb.currentTime = corteIni(nx);
     await xb.play();
     if (!cruzando) return;
     const F = Math.max(1.5, Math.min(cruceSeg, realDur() - au.currentTime - 0.2)), t0 = actx.currentTime + 0.02;
@@ -1145,14 +1152,64 @@ au.addEventListener('timeupdate', async () => {
   }
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') cruceCancel(); });
+// ------------------------------------------------------------ fundido e «Inicio y final» (como en la app, web 3.18)
+function cortes(){ try { return JSON.parse(store.get('cortes', '{}')) || {}; } catch (e) { return {}; } }
+function corte(it){ const c = it && cortes()[it.u]; return c && (c[0] > 0 || c[1] > 0) ? c : null; }
+function corteIni(it){ const c = corte(it); return c ? c[0] : 0; }
+function ponCorte(it, s, e){ const m = cortes(); if (s > 0 || e > 0) m[it.u] = [s, e]; else delete m[it.u]; store.set('cortes', JSON.stringify(m)); }
+function irAlInicio(it){ const s = corteIni(it); if (s > 1) au.addEventListener('loadedmetadata', () => { if (au.currentTime < s - 1) au.currentTime = s; }, {once: true}); }
+function panel(title, html, sub){
+  $('sbox').innerHTML = `<div class="grip"></div><div class="shd"><div class="tx"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div></div><div class="pnl">${html}</div>`;
+  $('sheet').classList.add('open');
+  return $('sbox');
+}
+function prenderCruce(){ if (!cruceSeg) return; const c = cruceCtx(); if (c) c.resume().then(() => { xOk = true; setTimeout(cruceDormir, 400); }).catch(()=>{}); }
 function cruceMenu(){
-  const pon = s => { cruceSeg = s; store.set('cruce', String(s)); if (s) { const c = cruceCtx(); if (c) c.resume().then(() => { xOk = true; setTimeout(cruceDormir, 400); }).catch(()=>{}); } toast(s ? 'Cruce de ' + s + ' segundos' : 'Cruce apagado'); };
-  sheet('Cruce entre canciones', [['✕', 'Apagado', () => pon(0)], ['🔀', '3 segundos', () => pon(3)], ['🔀', '6 segundos', () => pon(6)],
-    ['🔀', '10 segundos', () => pon(10)], ['🔀', '12 segundos', () => pon(12)]], 'La que termina baja poco a poco y la nueva entra suave. Con la pantalla bloqueada pasa normal.');
+  const b = panel('Fundido entre canciones', `<div class="hint" style="margin:0 0 14px">Ajusta cuántos segundos se encima el final de una canción con el principio de la siguiente.</div>
+    <div class="rg"><span>0 s</span><input type="range" id="xr" min="0" max="12" step="1" value="${cruceSeg}"><span>12 s</span></div><div class="vv" id="xv"></div>
+    <div class="hint">La que termina baja poco a poco mientras la siguiente ya entra. Con la pantalla bloqueada pasa normal, sin fundido.</div>
+    <button class="btn pri" id="xok" style="width:100%;margin-top:18px">Listo</button>`, 'Fundido (crossfade)');
+  const r = b.querySelector('#xr'), v = b.querySelector('#xv');
+  const upd = () => { const n = +r.value; v.textContent = n ? n + ' segundos' : 'Apagado: una después de la otra'; r.style.setProperty('--p', (n / 12 * 100) + '%'); };
+  upd();
+  r.oninput = () => { upd(); cruceSeg = +r.value; store.set('cruce', r.value); xPrep = ''; };
+  r.onchange = prenderCruce;
+  b.querySelector('#xok').onclick = () => { prenderCruce(); closeSheet(); toast(cruceSeg ? 'Fundido de ' + cruceSeg + ' segundos' : 'Fundido apagado'); };
+}
+function corteMenu(){
+  const it = queue[qi]; if (!it || esRadio(it)) return;
+  const full = Math.floor(durTotal());
+  if (!full) { toast('Espera a que cargue la canción'); return; }
+  const c = corte(it) || [0, 0], tm = x => time(x) || '0:00';
+  const b = panel(it.t, `<div class="lb" id="cs"></div><div class="rg"><input type="range" id="ci" min="0" max="${full}" value="${Math.min(c[0], full)}"></div>
+    <button class="btn" id="cin">Empezar donde va ahora</button>
+    <div class="lb" id="ce" style="margin-top:24px"></div><div class="rg"><input type="range" id="cf" min="0" max="${full}" value="${c[1] > 0 ? Math.min(c[1], full) : full}"></div>
+    <button class="btn" id="cfn">Terminar donde va ahora</button>
+    <div class="hint">Mueve las barras o toca los botones mientras suena. Se recuerda para esta canción, también si está descargada. Donde termine, entra la siguiente${cruceSeg ? ' con el fundido de ' + cruceSeg + ' s' : ''}.</div>
+    <div class="fila"><button class="btn" id="cq">Quitar recorte</button><button class="btn pri" id="cg">Guardar</button></div>`, '✂ Inicio y final');
+  const ri = b.querySelector('#ci'), rf = b.querySelector('#cf');
+  const upd = () => {
+    b.querySelector('#cs').textContent = '▶  Empieza en ' + tm(+ri.value);
+    b.querySelector('#ce').textContent = '■  Termina en ' + tm(+rf.value) + (+rf.value >= full ? '  (al final)' : '');
+    ri.style.setProperty('--p', (ri.value / full * 100) + '%'); rf.style.setProperty('--p', (rf.value / full * 100) + '%');
+  };
+  upd();
+  ri.oninput = rf.oninput = upd;
+  b.querySelector('#cin').onclick = () => { ri.value = Math.floor(au.currentTime); upd(); };
+  b.querySelector('#cfn').onclick = () => { rf.value = Math.floor(au.currentTime); upd(); };
+  b.querySelector('#cq').onclick = () => { ponCorte(it, 0, 0); xPrep = ''; closeSheet(); toast('Recorte quitado'); };
+  b.querySelector('#cg').onclick = () => {
+    const s = +ri.value, e = +rf.value;
+    if (e < full && e - s < 10) { toast('El final tiene que ir después del inicio'); return; }
+    ponCorte(it, s, e >= full ? 0 : e); xPrep = ''; endGuard = '';
+    if (queue[qi] === it && au.currentTime < s) au.currentTime = s;
+    closeSheet();
+    toast('Listo: empieza en ' + tm(s) + (e < full ? ' y termina en ' + tm(e) : ''));
+  };
 }
 function playerMenu(){
   const it = queue[qi]; if (!it) return;
-  const ops = [['🔀', 'Cruce entre canciones: ' + (cruceSeg ? cruceSeg + ' s' : 'apagado'), cruceMenu], ['♥', isFav(it.u) ? 'Quitar de Favoritas' : 'Guardar en Favoritas', toggleFav], ['＋', 'Agregar a playlist', () => addToPl(it)]];
+  const ops = [['〰', 'Fundido: ' + (cruceSeg ? cruceSeg + ' s' : 'apagado'), cruceMenu], ['✂', corte(it) ? 'Inicio y final: empieza en ' + (time(corteIni(it)) || '0:00') : 'Inicio y final', corteMenu], ['♥', isFav(it.u) ? 'Quitar de Favoritas' : 'Guardar en Favoritas', toggleFav], ['＋', 'Agregar a playlist', () => addToPl(it)]];
   if (!esRadio(it)) ops.unshift(['🎤', 'Letra', abrirLetra]);
   const ir = irTexto();
   if (ir) ops.push(['💿', ir, irA]);
@@ -1210,8 +1267,8 @@ function pickNext(){
   return qi + 1 < queue.length ? qi + 1 : (repeat === 1 && queue.length ? 0 : -1);
 }
 function next(){ const n = nextIndex(); if (n >= 0) start(n); }
-function ended(){ if (finCancion) { finCancion = false; $('fsleep').classList.remove('on'); userPause(); toast('Temporizador: la música se detuvo'); return; } if (repeat === 2) { au.currentTime = 0; au.play().catch(()=>{}); } else next(); }
-function prev(){ if (au.currentTime > 5) au.currentTime = 0; else if (qi > 0) start(qi - 1); }
+function ended(){ if (finCancion) { finCancion = false; $('fsleep').classList.remove('on'); userPause(); toast('Temporizador: la música se detuvo'); return; } if (repeat === 2) { endGuard = ''; au.currentTime = corteIni(queue[qi]); au.play().catch(()=>{}); } else next(); }
+function prev(){ const ci = corteIni(queue[qi]); if (au.currentTime > ci + 5) au.currentTime = ci; else if (qi > 0) start(qi - 1); }
 au.addEventListener('ended', ended);
 // si se traba: volver a pedir desde el mismo segundo (hasta 3 veces), luego pasar a la siguiente
 function resume(){
@@ -1267,10 +1324,15 @@ if (navigator.audioSession) {
   if (document.visibilityState === 'visible' && quiero && au.paused && !au.ended) au.play().catch(()=>{});
 }));
 // duración verdadera: el iPhone a veces calcula el doble; se usa la que dice YouTube si no cuadra
-function realDur(){
+function durTotal(){
   const it = queue[qi], d = isFinite(au.duration) ? au.duration : 0;
   if (it && it.s > 0 && (!d || d > it.s * 1.15 || d < it.s * 0.85)) return it.s;
   return d;
+}
+// con «Inicio y final»: la canción «termina» donde la persona escogió (ahí entra la siguiente, con fundido si está prendido)
+function realDur(){
+  const d = durTotal(), c = corte(queue[qi]);
+  return c && c[1] > 0 && (!d || c[1] < d) ? c[1] : d;
 }
 let endGuard = '';
 au.addEventListener('timeupdate', () => {
@@ -1281,7 +1343,8 @@ au.addEventListener('timeupdate', () => {
   $('fcur').textContent = time(au.currentTime) || '0:00'; $('fdur').textContent = time(d);
   // si la canción ya llegó a su final real pero el iPhone cree que sigue, pasar a la siguiente
   const it = queue[qi];
-  if (it && isFinite(au.duration) && au.duration > d + 5 && au.currentTime >= d - 0.4 && endGuard !== it.u + qi) { endGuard = it.u + qi; ended(); }
+  const cf = corte(it), finCorte = cf && cf[1] > 0 && cf[1] < durTotal();
+  if (it && (finCorte || isFinite(au.duration) && au.duration > d + 5) && au.currentTime >= d - 0.4 && endGuard !== it.u + qi) { endGuard = it.u + qi; ended(); }
 });
 $('bplay').onclick = () => au.paused ? reanudar() : userPause();
 $('bnext').onclick = next;
@@ -1770,8 +1833,8 @@ document.addEventListener('click', e => {
   if (a === 'paste') { pasteLink(); return; }
   if (a === 'newpl') { newPl(); return; }
   if (a === 'about') {
-    if (!esDueno()) { sheet('Hosanna Music', [], 'Premium · Creador Edgardo Ruiz · web 3.17'); return; }
-    sheet('Hosanna Music · propietario', [['🔑', 'Activar un teléfono', activarPage], ['📱', 'Teléfonos con Hosanna Music', telefonosPage],
+    if (!esDueno()) { sheet('Hosanna Music', [['〰', 'Fundido entre canciones: ' + (cruceSeg ? cruceSeg + ' s' : 'apagado'), cruceMenu]], 'Premium · Creador Edgardo Ruiz · web 3.18'); return; }
+    sheet('Hosanna Music · propietario', [['〰', 'Fundido entre canciones: ' + (cruceSeg ? cruceSeg + ' s' : 'apagado'), cruceMenu], ['🔑', 'Activar un teléfono', activarPage], ['📱', 'Teléfonos con Hosanna Music', telefonosPage],
       ['🔐', 'Cambiar la clave del servidor', gate],
       ['🔄', 'Buscar otra vez el servidor', () => { SRV = ''; store.set('srv', ''); findServer(true).then(() => toast('Servidor encontrado')).catch(e => toast(e.message)); }],
       ['🚪', 'Quitar el modo propietario de este iPhone', () => { if (confirm('¿Quitar el modo propietario de este iPhone? Para volverlo a poner necesitas la clave de propietario.')) { CLAVE = ''; store.set('dueno', ''); goTab(tab); } }]],
@@ -2089,7 +2152,8 @@ async function dlUna(it){
   const id = dlId(it);
   try {
     const url = esPropia(it) ? it.u : (await findServer(false)) + '/audio?u=' + encodeURIComponent(it.u) + '&k=' + encodeURIComponent(KEY);
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 300000);
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 180000);
+    dlCtl.set(id, {ctl, t0: Date.now()});
     const r = await fetch(url, {signal: ctl.signal, cache: 'no-store'});
     if (!r.ok) { clearTimeout(t); if (r.status >= 500) SRV = ''; return false; }
     const b = await r.blob(); clearTimeout(t);
@@ -2101,8 +2165,15 @@ async function dlUna(it){
     DL.set(id, info);
     dlImg(it.th);
     return true;
-  } catch (e) { return false; }
+  } catch (e) {
+    if (e && e.name === 'TypeError' && navigator.onLine && !esPropia(it)) { SRV = ''; store.set('srv', ''); }   // el servidor cambió de dirección: buscarlo otra vez
+    return false;
+  } finally { dlCtl.delete(id); }
 }
+// una descarga que se quedó colgada (el iPhone bloqueó la pantalla a mitad) se corta y se vuelve a intentar
+const dlCtl = new Map();
+function dlDesatascar(max){ const ahora = Date.now(); dlCtl.forEach(x => { if (ahora - x.t0 > max) x.ctl.abort(); }); }
+setInterval(() => dlDesatascar(150000), 30000);
 async function dlQuitar(items){
   const ids = (items || []).map(dlId).filter(id => DL.has(id));
   if (!ids.length) return 0;
@@ -2119,7 +2190,7 @@ async function despierto(on){
     else if (!on && wl) { wl.release(); wl = null; }
   } catch (e) {}
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (dlActivas.size || dlCola.length) { despierto(true); dlSeguir(); } marcarDl(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (dlActivas.size || dlCola.length) { dlDesatascar(45000); despierto(true); dlSeguir(); } marcarDl(); } });
 window.addEventListener('online', () => { marcarDl(); dlSeguir(); });
 window.addEventListener('offline', () => { marcarDl(); dlBar(); });
 // barrita de avance arriba
