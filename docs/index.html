@@ -1679,7 +1679,7 @@ function caraFoto(n){ return `url('${cara(n)}')`; }
 
 function cuadros(pred){
   const A = ADORADORES, P = PREDICADORES;
-  const t = [['fav', 'Favoritas', '#7b2ff7', null], ['tpred', 'Predicadores', '#8a1538', caraFoto(deDia(P, 0))], ['tador', 'Adoradores', '#1e4fa8', caraFoto(deDia(A, 0))]];
+  const t = [['fav', 'Favoritas', '#7b2ff7', null], pred ? ['tpred', 'Predicadores', '#8a1538', caraFoto(deDia(P, 0))] : [hb('pistas cristianas', null, 'Pistas'), 'Pistas', '#c0124a', caraFoto(deDia(A, 7))], ['tador', 'Adoradores', '#1e4fa8', caraFoto(deDia(A, 0))]];
   if (pred) TEMAS.slice(0, 5).forEach((c, i) => t.push([hb(c[1], null, c[0], 'pred'), c[0], ['#8a5a00', '#8a1a2a', '#7a1f6a', '#7a5a00', '#9a3a10'][i], caraFoto(deDia(P, i + 3))]));
   else {
     t.push([hb(CHIPS[0][1], null, CHIPS[0][0]), 'Alabanza', '#8a5a00', caraFoto(deDia(A, 3))], [hb(CHIPS[1][1], null, CHIPS[1][0]), 'Adoración', '#8a1a2a', caraFoto(deDia(A, 4))],
@@ -1871,7 +1871,7 @@ document.addEventListener('click', e => {
   if (a === 'paste') { pasteLink(); return; }
   if (a === 'newpl') { newPl(); return; }
   if (a === 'about') {
-    if (!esDueno()) { sheet('Hosanna Music', [['〰', 'Fundido entre canciones: ' + (cruceSeg ? cruceSeg + ' s' : 'apagado'), cruceMenu]], 'Premium · Creador Edgardo Ruiz · web 3.21'); return; }
+    if (!esDueno()) { sheet('Hosanna Music', [['〰', 'Fundido entre canciones: ' + (cruceSeg ? cruceSeg + ' s' : 'apagado'), cruceMenu]], 'Premium · Creador Edgardo Ruiz · web 3.22'); return; }
     sheet('Hosanna Music · propietario', [['〰', 'Fundido entre canciones: ' + (cruceSeg ? cruceSeg + ' s' : 'apagado'), cruceMenu], ['🔑', 'Activar un teléfono', activarPage], ['📱', 'Teléfonos con Hosanna Music', telefonosPage],
       ['🔐', 'Cambiar la clave del servidor', gate],
       ['🔄', 'Buscar otra vez el servidor', () => { SRV = ''; store.set('srv', ''); findServer(true).then(() => toast('Servidor encontrado')).catch(e => toast(e.message)); }],
@@ -2154,12 +2154,15 @@ async function dlImg(th){
 }
 // la fila de descarga (se guarda: si se cierra la página o se bloquea la pantalla, sigue donde iba)
 let dlCola = [], dlActivas = new Map(), dlHechas = 0, dlFallas = 0, dlTotal = 0, dlT0 = 0, dlFinT = null;
+function dlMalas(){ try { return JSON.parse(store.get('dlmalas', '{}')); } catch (e) { return {}; } }
+function dlMala(id){ const m = dlMalas(); m[id] = Date.now(); store.set('dlmalas', JSON.stringify(m)); }
 function dlGuardarCola(){ store.set('dlcola', JSON.stringify([...dlActivas.values()].concat(dlCola))); }
 function descargar(items){
   let n = 0;
+  const malas = (items || []).length > 1 ? dlMalas() : {};   // una sola a mano: sí se vuelve a intentar
   for (const it of items || []) {
     if (!descargable(it)) continue;
-    const id = dlId(it); if (DL.has(id) || DLPEND.has(id)) continue;
+    const id = dlId(it); if (DL.has(id) || DLPEND.has(id) || malas[id]) continue;
     DLPEND.add(id); dlCola.push(Object.assign(plSong(it), {n: it.n0 || 0})); n++;
   }
   if (n) {
@@ -2174,9 +2177,9 @@ function dlSeguir(){
     const it = dlCola.shift(), id = dlId(it);
     dlActivas.set(id, it); despierto(true);
     dlUna(it).then(ok => {
-      if (ok) dlHechas++;
+      if (ok) { dlHechas++; const m = dlMalas(); if (m[id]) { delete m[id]; store.set('dlmalas', JSON.stringify(m)); } }
       else if ((it.n || 0) < 2) { it.n = (it.n || 0) + 1; dlCola.push(it); dlActivas.delete(id); return; }   // se vuelve a intentar al final
-      else dlFallas++;
+      else { dlFallas++; dlMala(id); }
       DLPEND.delete(id);
     }).finally(() => { dlActivas.delete(id); dlGuardarCola(); marcarDl(); dlBar(); dlSeguir(); });
   }
