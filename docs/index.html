@@ -398,7 +398,7 @@ const ADORADORES = ['Marcos Witt','Jesús Adrián Romero','Marcela Gándara',"Ch
   'Alex Campos','Julio Melgar','Su Presencia','Nancy Ramírez','Lilly Goodman','Redimi2','Generación 12','Ingrid Rosario','Juan Carlos Alvarado',
   'Marco Barrientos','Daniel Calveti','Marcos Vidal','Jaime Murrell','Ricardo Rodríguez','Evan Craft','Kike Pavón','Rojo','Tercer Cielo',
   'Abel Zavala','Coalo Zamorano','Montesanto','Grupo Grace','Hillsong en Español','Living','Twice Música','Averly Morillo','Jaci Velásquez',
-  'Ruth Mixter','Álex Zurdo','Funky','Gilberto Daza','Kairo Worship','Marcos Brunet'];
+  'Ruth Mixter','Álex Zurdo','Funky','Gilberto Daza','Kairo Worship','Marcos Brunet','Oasis Ministry'];
 // igual que la app (2026-12-12)
 const PREDICADORES = ['Dante Gebel','Ever Rodríguez','Armando Alducin','Yiye Ávila','Sugel Michelén','Miguel Núñez','Juan Carlos Harrigan',
   'Itiel Arroyo','Juan Manuel Vaz','Carlos Annacondia','Chuy Olivares','Freddy DeAnda','Luis Palau','Josué Yrion','Rey Matos',
@@ -1871,7 +1871,7 @@ document.addEventListener('click', e => {
   if (a === 'paste') { pasteLink(); return; }
   if (a === 'newpl') { newPl(); return; }
   if (a === 'about') {
-    if (!esDueno()) { sheet('Hosanna Music', [['〰', 'Fundido entre canciones: ' + (cruceSeg ? cruceSeg + ' s' : 'apagado'), cruceMenu]], 'Premium · Creador Edgardo Ruiz · web 3.19'); return; }
+    if (!esDueno()) { sheet('Hosanna Music', [['〰', 'Fundido entre canciones: ' + (cruceSeg ? cruceSeg + ' s' : 'apagado'), cruceMenu]], 'Premium · Creador Edgardo Ruiz · web 3.20'); return; }
     sheet('Hosanna Music · propietario', [['〰', 'Fundido entre canciones: ' + (cruceSeg ? cruceSeg + ' s' : 'apagado'), cruceMenu], ['🔑', 'Activar un teléfono', activarPage], ['📱', 'Teléfonos con Hosanna Music', telefonosPage],
       ['🔐', 'Cambiar la clave del servidor', gate],
       ['🔄', 'Buscar otra vez el servidor', () => { SRV = ''; store.set('srv', ''); findServer(true).then(() => toast('Servidor encontrado')).catch(e => toast(e.message)); }],
