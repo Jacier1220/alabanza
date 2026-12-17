@@ -966,6 +966,8 @@ function caratulaFinal(id){
   if (HECHAS.has(id)) return Promise.resolve(HECHAS.get(id));
   if (EN_CURSO.has(id)) return EN_CURSO.get(id);
   const pr = turno(async () => {
+    const g = await carGuardada(id);   // descargada: la carátula original ya está guardada (sale también sin internet)
+    if (g) { HECHAS.set(id, g); EN_CURSO.delete(id); return g; }
     const it = ITEMS.get(id);
     let fin = '';
     const of = await portadaOficial(id, it);
@@ -987,6 +989,42 @@ function caratulaFinal(id){
   });
   EN_CURSO.set(id, pr); return pr;
 }
+// ------------------------------------------------------------ la carátula original se guarda con la descarga (web 3.19)
+const CARS = new Map();
+const carUrl = id => 'https://caratula.hosanna/' + id;
+async function carGuardada(id){
+  if (CARS.has(id)) return CARS.get(id);
+  if (!('caches' in window)) return null;
+  try {
+    const m = await (await caches.open('hosanna-car')).match(carUrl(id));
+    if (!m) return null;
+    const u = URL.createObjectURL(await m.blob()); CARS.set(id, u); return u;
+  } catch (e) { return null; }
+}
+async function dlCar(it){
+  const id = idDe(it.th) || vid(it.u); if (!id || !('caches' in window)) return;
+  try {
+    const c = await caches.open('hosanna-car');
+    if (await c.match(carUrl(id))) return;
+    if (!ITEMS.has(id)) ITEMS.set(id, {t: it.t, c: it.c || '', s: +it.s || 0, k: it.k || '', u: it.u || '', list: false});
+    HECHAS.delete(id);
+    const fin = await caratulaFinal(id); if (!fin || fin.startsWith('blob:')) return;
+    const b = await (await fetch(fin)).blob();
+    if (b.size > 2000) await c.put(carUrl(id), new Response(b, {headers: {'Content-Type': b.type || 'image/jpeg'}}));
+  } catch (e) {}
+}
+// las que ya estaban descargadas antes de esto: se les guarda la carátula de a poco, con internet
+async function dlCarsFaltantes(){
+  if (!navigator.onLine || !('caches' in window)) return;
+  const c = await caches.open('hosanna-car');
+  for (const x of [...DL.values()]) {
+    if (!navigator.onLine) return;
+    const id = idDe(x.th) || vid(x.u);
+    if (!id || await c.match(carUrl(id))) continue;
+    await dlCar(x);
+  }
+}
+async function carQuitar(items){ try { const c = await caches.open('hosanna-car'); for (const it of items) { const id = idDe(it.th) || vid(it.u); if (id) { await c.delete(carUrl(id)); CARS.delete(id); } } } catch (e) {} }
 function ponerCaratula(el){
   const b = el.style.backgroundImage || ''; const id = idDe(b);
   if (!id || el.dataset.car === id) return;
@@ -1833,7 +1871,7 @@ document.addEventListener('click', e => {
   if (a === 'paste') { pasteLink(); return; }
   if (a === 'newpl') { newPl(); return; }
   if (a === 'about') {
-    if (!esDueno()) { sheet('Hosanna Music', [['〰', 'Fundido entre canciones: ' + (cruceSeg ? cruceSeg + ' s' : 'apagado'), cruceMenu]], 'Premium · Creador Edgardo Ruiz · web 3.18'); return; }
+    if (!esDueno()) { sheet('Hosanna Music', [['〰', 'Fundido entre canciones: ' + (cruceSeg ? cruceSeg + ' s' : 'apagado'), cruceMenu]], 'Premium · Creador Edgardo Ruiz · web 3.19'); return; }
     sheet('Hosanna Music · propietario', [['〰', 'Fundido entre canciones: ' + (cruceSeg ? cruceSeg + ' s' : 'apagado'), cruceMenu], ['🔑', 'Activar un teléfono', activarPage], ['📱', 'Teléfonos con Hosanna Music', telefonosPage],
       ['🔐', 'Cambiar la clave del servidor', gate],
       ['🔄', 'Buscar otra vez el servidor', () => { SRV = ''; store.set('srv', ''); findServer(true).then(() => toast('Servidor encontrado')).catch(e => toast(e.message)); }],
@@ -2163,7 +2201,7 @@ async function dlUna(it){
     const info = Object.assign(plSong(it), {id, size: b.size, cuando: Date.now(), tipo});
     await dlTx(['audio', 'info'], 'readwrite', tx => { tx.objectStore('audio').put(new Blob([b], {type: tipo}), id); tx.objectStore('info').put(info, id); });
     DL.set(id, info);
-    dlImg(it.th);
+    dlImg(it.th); dlCar(it);
     return true;
   } catch (e) {
     if (e && e.name === 'TypeError' && navigator.onLine && !esPropia(it)) { SRV = ''; store.set('srv', ''); }   // el servidor cambió de dirección: buscarlo otra vez
@@ -2178,6 +2216,7 @@ async function dlQuitar(items){
   const ids = (items || []).map(dlId).filter(id => DL.has(id));
   if (!ids.length) return 0;
   await dlTx(['audio', 'info'], 'readwrite', tx => { ids.forEach(id => { tx.objectStore('audio').delete(id); tx.objectStore('info').delete(id); }); });
+  carQuitar(ids.map(id => DL.get(id)).filter(Boolean));
   ids.forEach(id => DL.delete(id)); marcarDl();
   return ids.length;
 }
@@ -2283,6 +2322,7 @@ function sinRedSalto(i){
   marcarDl(); if (tab === 'lib' && stack.length === 0) goTab('lib');
   try { const p = JSON.parse(store.get('dlcola', '[]')); if (p.length) descargar(p); } catch (e) {}
   dlAutos();
+  setTimeout(dlCarsFaltantes, 15000);
   if (!navigator.onLine && DL.size && tab === 'home' && stack.length === 0) { setTab('lib'); goTab('lib'); showDescargadas(); toast('Sin internet: aquí están tus canciones descargadas'); }
 })();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
