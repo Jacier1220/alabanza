@@ -223,9 +223,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
 .verso i{color:#f3e9dc}
 .verso b{font-style:italic;color:#f2c14e;white-space:nowrap}
 .quick.tel{gap:7px;padding:12px 14px 4px}
-.quick.tel .qt{height:54px;border-radius:5px;font-size:14px}
-.quick.tel .qt i{width:54px;height:54px;background-size:cover}
-.quick.tel .qt i.cor{background:linear-gradient(135deg,#7b2ff7,#a66bff);color:#ff2d55;font-size:30px}
+.quick.tel .qt{height:46px;border-radius:5px;font-size:13px}
+.quick.tel .qt i{width:46px;height:46px;background-size:cover}
+.quick.tel .qt i.cor{background:linear-gradient(135deg,#7b2ff7,#a66bff);color:#ff2d55;font-size:24px}
 .sec.tel{display:flex;align-items:baseline;font-size:22px;padding:24px 14px 10px}
 .sec.tel span{flex:1}
 .mt{border:0;background:none;color:var(--dim);font-size:13px;font-weight:700;padding:0}
@@ -1871,7 +1871,7 @@ document.addEventListener('click', e => {
   if (a === 'paste') { pasteLink(); return; }
   if (a === 'newpl') { newPl(); return; }
   if (a === 'about') {
-    if (!esDueno()) { sheet('Hosanna Music', [['〰', 'Fundido entre canciones: ' + (cruceSeg ? cruceSeg + ' s' : 'apagado'), cruceMenu]], 'Premium · Creador Edgardo Ruiz · web 3.20'); return; }
+    if (!esDueno()) { sheet('Hosanna Music', [['〰', 'Fundido entre canciones: ' + (cruceSeg ? cruceSeg + ' s' : 'apagado'), cruceMenu]], 'Premium · Creador Edgardo Ruiz · web 3.21'); return; }
     sheet('Hosanna Music · propietario', [['〰', 'Fundido entre canciones: ' + (cruceSeg ? cruceSeg + ' s' : 'apagado'), cruceMenu], ['🔑', 'Activar un teléfono', activarPage], ['📱', 'Teléfonos con Hosanna Music', telefonosPage],
       ['🔐', 'Cambiar la clave del servidor', gate],
       ['🔄', 'Buscar otra vez el servidor', () => { SRV = ''; store.set('srv', ''); findServer(true).then(() => toast('Servidor encontrado')).catch(e => toast(e.message)); }],
