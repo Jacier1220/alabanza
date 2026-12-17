@@ -593,6 +593,11 @@ function onlyArtist(l, a){
 }
 function addMixes(l){ for (const x of l || []) if (!x.list && isMix(x) && !curMix.some(m => vid(m.u) === vid(x.u))) curMix.push(Object.assign({}, x, {k: 'longmix'})); }
 // title: si viene de un cuadrito o nombre (no de escribir), la búsqueda sale con su título y ‹ para volver
+// cada cuadro muestra SOLO lo suyo, como en la app del teléfono (mismas reglas: debe tener alguna / no debe tener ninguna; título + canal sin tildes)
+const CAT_REGLAS = {"alabanzas cristianas alegres": [[], ["instrumental", "himno", "predica", "pista", "karaoke", "playback", "para orar", "soaking", "piano", "sin letra"], []], "adoración cristiana": [[], ["instrumental", "himno", "predica", "pista", "karaoke", "playback", "coro", "jubilo", "sin letra"], []], "himnos cristianos antiguos": [["himno", "hymn", "himnario", "coros y himnos", "cuan grande es el", "sublime gracia", "castillo fuerte", "santo, santo, santo", "santo santo santo", "que amigo nos es cristo", "roca de la eternidad", "mas cerca, oh dios", "mas cerca oh dios", "grande es tu fidelidad", "estad por cristo firmes", "a cristo coronad", "tal como soy", "dulce oracion", "he decidido seguir", "hay poder en la sangre", "nada sino la sangre", "cuando alla se pase lista", "en el monte calvario", "la tumba le encerro", "alcance salvacion", "de paz inundada", "estoy bien con mi dios", "es mi deseo", "jesus es mi rey soberano", "a dios sea la gloria", "oh que amigo", "cristo me ama", "mi fe espera en ti", "firmes y adelante", "la cruz excelsa", "rey de gloria", "bendita la gloria", "noche de paz", "amazing grace", "how great thou art", "it is well", "en la cruz", "tu fidelidad", "alla en el calvario", "hay un precioso manantial", "solo de jesus", "alzad la cruz", "cara a cara", "en presencia estar de cristo", "mas alla del sol", "yo me rindo a el", "me rindo a ti", "dios os guarde", "bienaventurados", "gloria a dios en las alturas", "que me puede dar perdon"], ["predica", "karaoke", "playback", "pista"], ["himnario cristiano", "himnos clásicos cristianos", "himnos de la gracia", "himno cristiano"]], "coros de júbilo cristianos": [["coro", "corito", "jubilo", "avivamiento", "pentecost", "fuego"], ["instrumental", "predica", "pista", "karaoke", "playback"], ["coritos de avivamiento", "coros pentecostales"]], "música cristiana instrumental": [["instrumental", "piano", "violin", "guitarra", "cello", "chelo", "soaking", "sin letra", "musica de fondo", "flauta", "saxo", "arpa", "orquesta", "relajante", "pads", "melodia"], ["letra", "lyric", "karaoke", "pista", "playback", "predica", "feat", " ft", "en vivo", "live"], []], "música para orar adoración profunda": [["orar", "oracion", "intercesion", "instrumental", "soaking", "profunda", "presencia", "intimidad", "piano", "espontanea", "adoracion"], ["pista", "karaoke", "playback", "predica", "jubilo", "coro", "alegre", "fiesta"], []], "canciones cristianas para niños": [["nino", "infantil", "kids", "biper", "escuela dominical", "cantos para", "canciones para"], ["pista", "karaoke", "playback", "predica"], ["cantos cristianos para niños", "canciones infantiles cristianas"]], "pistas cristianas": [["pista", "karaoke", "playback", "backing", "sin voz", "con letra para cantar", "instrumental con letra"], ["predica"], ["pista cristiana con letra", "pistas cristianas con letra"]]};
+function sinTil(x){ return (x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+function catDe(q){ return CAT_REGLAS[q] || null; }
+function enCat(it, c){ const t = sinTil((it.t || '') + ' ' + (it.c || '')); return (!c[0].length || c[0].some(w => t.includes(w))) && !c[1].some(w => t.includes(w)); }
 async function search(q, artist, title){
   const my = ++searchId, v = ++viewId;
   curPl = null;
@@ -624,6 +629,15 @@ async function search(q, artist, title){
     if (viejoAlb) { r.albumes = viejoAlb.albumes; r.listas = viejoAlb.listas; }
     cachePut(ck, r);
     if (!old || scrollY < 50 && !document.querySelector('.row.now')) showSearch(r);
+    const cat = !pred && catDe(q);
+    if (cat && cat[2].length) Promise.all(cat[2].map(x => api('/api/buscar', {q: x}).catch(() => null))).then(rs => {
+      const vistos = new Set((r.canciones || []).map(x => x.u)), mas = [];
+      rs.forEach(x => x && (x.canciones || []).forEach(c => { if (!vistos.has(c.u)) { vistos.add(c.u); mas.push(c); } }));
+      if (!mas.length) return;
+      r.canciones = (r.canciones || []).concat(mas); cachePut(ck, r);
+      if (my !== searchId || v !== viewId) return;
+      const y = scrollY; showSearch(r); scrollTo(0, y);
+    });
     // los álbumes COMPLETOS del artista llegan después (el servidor tarda unos segundos más en leerlos todos)
     if (!pred && !viejoAlb) api('/api/albumes', {q}).then(x => {
       if (!x || !(x.albumes || []).length || (x.albumes.length <= (r.albumes || []).length)) return;
@@ -645,11 +659,12 @@ function showSearch(r){
       return;
     }
     addMixes(songs);
-    songs = onlyArtist(songs.filter(isSong), curArtist);
+    const cat = catDe(here && here.q), solo = l => cat ? l.filter(x => enCat(x, cat)) : l;
+    songs = solo(onlyArtist(songs.filter(isSong), curArtist));
     const all = r.albumes || [], real = all.some(a => /OLAK5uy/.test(a.u));
-    const albums = onlyArtist(real ? all.filter(a => /OLAK5uy/.test(a.u)) : all, curArtist);
-    const lists = onlyArtist((r.listas || []).filter(l => !/OLAK5uy/.test(l.u)), curArtist);
-    const mixes = onlyArtist(curMix, curArtist);
+    const albums = solo(onlyArtist(real ? all.filter(a => /OLAK5uy/.test(a.u)) : all, curArtist));
+    const lists = solo(onlyArtist((r.listas || []).filter(l => !/OLAK5uy/.test(l.u)), curArtist));
+    const mixes = solo(onlyArtist(curMix, curArtist));
     render([{title:'Canciones', items: songs, max: 5}, {title:'Mix (20 min en adelante)', items: mixes, max: 3},
             {title:'Álbumes', items: albums, max: 4}, {title:'Listas', items: lists, max: 4}, {title:'Canales', items: r.canales, max: 2}], head);
     if (!songs.length && !albums.length && !lists.length && !mixes.length && !(r.canales||[]).length) msg('No encontré música cristiana con esa búsqueda.');
@@ -1871,7 +1886,7 @@ document.addEventListener('click', e => {
   if (a === 'paste') { pasteLink(); return; }
   if (a === 'newpl') { newPl(); return; }
   if (a === 'about') {
-    if (!esDueno()) { sheet('Hosanna Music', [['〰', 'Fundido entre canciones: ' + (cruceSeg ? cruceSeg + ' s' : 'apagado'), cruceMenu]], 'Premium · Creador Edgardo Ruiz · web 3.22'); return; }
+    if (!esDueno()) { sheet('Hosanna Music', [['〰', 'Fundido entre canciones: ' + (cruceSeg ? cruceSeg + ' s' : 'apagado'), cruceMenu]], 'Premium · Creador Edgardo Ruiz · web 3.23'); return; }
     sheet('Hosanna Music · propietario', [['〰', 'Fundido entre canciones: ' + (cruceSeg ? cruceSeg + ' s' : 'apagado'), cruceMenu], ['🔑', 'Activar un teléfono', activarPage], ['📱', 'Teléfonos con Hosanna Music', telefonosPage],
       ['🔐', 'Cambiar la clave del servidor', gate],
       ['🔄', 'Buscar otra vez el servidor', () => { SRV = ''; store.set('srv', ''); findServer(true).then(() => toast('Servidor encontrado')).catch(e => toast(e.message)); }],
