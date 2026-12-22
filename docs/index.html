@@ -1945,7 +1945,11 @@ async function esClaveDueno(v){ v = (v || '').trim(); return v.length >= 20 && !
 // cada iPhone tiene su código (como los teléfonos) y avisa que tiene Alabanza
 let DEV = store.get('dispositivo', '');
 if (!DEV) { const a = new Uint8Array(4); crypto.getRandomValues(a); DEV = fmt([...a].map(x => x.toString(16).padStart(2, '0')).join('')); store.set('dispositivo', DEV); }
-function ntfyPost(topic, body, headers){ return fetch('https://ntfy.sh/' + topic, {method: 'POST', body, headers: headers || {}}).catch(() => {}); }
+// ntfy no recibe avisos que salgan de una página web (responde 403): los manda el servidor de la casa.
+// Devuelve true solo si el aviso de verdad salió. f = prueba de que lo pide el propietario (la clave no viaja).
+async function avisar(t, m){
+  try { return (await api('/api/aviso', {t, m, f: CLAVE ? await sha(CLAVE + '|' + t + '|' + m) : ''})).ok === true; } catch(e) { return false; }
+}
 async function ntfyAll(topic){
   const r = await fetch('https://ntfy.sh/' + topic + '/json?poll=1&since=all');
   return (await r.text()).trim().split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch(e) { return null; } }).filter(o => o && o.event === 'message');
@@ -1953,9 +1957,8 @@ async function ntfyAll(topic){
 function registrar(){
   if (!KEY) return;
   const now = Date.now(); if (now - (+store.get('reportado', '0') || 0) < 6 * 3600000) return;
-  store.set('reportado', String(now));
   const nombre = (store.get('nombre', '') || '').replace(/\|/g, ' ');
-  ntfyPost(REG_T, 'REG|' + DEV + '|' + nombre + '|iPhone (página web)|web|iphone');
+  avisar('reg', 'REG|' + DEV + '|' + nombre + '|iPhone (página web)|web|iphone').then(ok => { if (ok) store.set('reportado', String(now)); });
 }
 // ¿el propietario desactivó este iPhone?
 async function revisar(){
@@ -2006,8 +2009,12 @@ async function sincronizar(){
     return true;
   } catch(e) { return false; }
 }
-function publicarLista(){ store.set('lista_pub', String(Date.now())); return ntfyPost(BLQ_T, 'LISTA|' + bloqueados().join(',')); }
-function setBloqueado(cod, on){ const s = new Set(bloqueados()); on ? s.add(cod) : s.delete(cod); store.set('bloq', JSON.stringify([...s])); publicarLista(); }
+async function publicarLista(){
+  const ok = await avisar('bloqueo', 'LISTA|' + bloqueados().join(','));
+  store.set('lista_pub', ok ? String(Date.now()) : '0');   // si no salió, se vuelve a intentar al abrir la página
+  return ok;
+}
+function setBloqueado(cod, on){ const s = new Set(bloqueados()); on ? s.add(cod) : s.delete(cod); store.set('bloq', JSON.stringify([...s])); publicarLista().then(ok => { if (!ok) toast('El aviso no salió: el servidor de la casa no responde. Se intenta otra vez al abrir Hosanna.'); }); }
 // ntfy guarda la lista unas horas: el iPhone del propietario la vuelve a publicar al abrir la página
 function republicar(){ if (esDueno() && store.get('bloq', null) !== null && Date.now() - (+store.get('lista_pub', '0') || 0) > 3 * 3600000) publicarLista(); }
 function hace(w){
@@ -2054,10 +2061,20 @@ async function activarPage(){
   $('aya').onclick = async () => {
     if (!act.cod) return;
     if (bloqueados().includes(act.tel)) { toast('Ese teléfono está desactivado'); return; }
+    const {tel, cod} = act, b = $('aya');
+    if (b.disabled) return;
+    b.disabled = true; $('aok').style.color = '#4F9BFF'; $('aok').textContent = 'Enviando el aviso…';
+    const ok = await avisar('listo', 'OK|' + tel + '|' + cod);
+    b.disabled = false;
+    if (act.tel !== tel) return;
+    if (!ok) {
+      $('aok').style.color = '#ff6e5a';
+      $('aok').textContent = '✗ No se activó: el aviso no salió. Prueba otra vez, o mándale el código con «Enviar por WhatsApp».';
+      toast('No se activó'); return;
+    }
     marcar();
-    await ntfyPost(LISTO_T, 'OK|' + act.tel + '|' + act.cod);
     $('aok').textContent = '✓ Activado. En su teléfono la app abre sola (tiene que tener la pantalla de activar abierta o abrir la app).';
-    toast('Listo: ' + act.tel + ' activado');
+    toast('Listo: ' + tel + ' activado');
   };
   $('acop').onclick = async () => { if (!act.cod) return; marcar(); try { await navigator.clipboard.writeText(act.cod); toast('Copiado: ' + act.cod); } catch(e) { prompt('Copia el código:', act.cod); } };
   $('aenv').onclick = () => { if (!act.cod) return; marcar(); compartir('Tu código de activación de Hosanna Music es: ' + act.cod + '\nEscríbelo en «Código de activación» y toca «Activar».'); };
